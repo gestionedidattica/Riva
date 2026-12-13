@@ -7,17 +7,16 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#1a73e8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src 'self' data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://fcm.googleapis.com https://fcmregistrations.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="strict-origin">
   <title>RivApp - Il Riva a portata di click</title>
-
-  <!-- Sicurezza: la pagina può caricare risorse e contattare solo i siti elencati qui -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
-  <meta name="referrer" content="no-referrer">
 
   <link rel="manifest" href="manifest.json">
   <link rel="icon" sizes="192x192" href="icon-512.png">
   <link rel="apple-touch-icon" href="icon-512.png">
 
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" crossorigin="anonymous">
 
   <style>
     body { padding-top: env(safe-area-inset-top); margin:0; background:#f0f2f5; min-height:100vh;
@@ -196,6 +195,11 @@
     @media (min-width:768px) {
       #install-banner { left:auto; right:24px; bottom:24px; max-width:420px; }
     }
+    .pw-wrap { position:relative; }
+    .pw-wrap > input { padding-right:2.6rem; }
+    .pw-eye { position:absolute; right:4px; top:50%; transform:translateY(-50%); border:0; background:transparent;
+              padding:6px 9px; line-height:1; color:#6c757d; font-size:1.15rem; cursor:pointer; }
+    .pw-eye:hover { color:#212529; }
   </style>
 </head>
 <body>
@@ -209,6 +213,9 @@
       </a>
       <span id="user-info" class="navbar-user small-muted"></span>
       <div class="navbar-actions">
+        <button id="btn-vista" class="btn btn-outline-dark btn-sm hide" onclick="cambiaVista()"></button>
+        <button id="btn-emergenza" class="btn btn-danger btn-sm fw-bold hide" onclick="apriEmergenza()">🚨 Invia messaggio emergenza</button>
+        <button id="btn-push" class="btn btn-outline-primary btn-sm hide" onclick="attivaPush(true)">🔔 Attiva notifiche</button>
         <button class="btn btn-outline-secondary btn-sm" onclick="apriCambioPwd()">🔑 Password</button>
         <button class="btn btn-outline-danger btn-sm" onclick="logout()">Esci</button>
       </div>
@@ -238,12 +245,12 @@
       <div class="text-center mt-3">
         <a href="#" onclick="apriResetStep1();return false;">Password dimenticata?</a>
       </div>
-      <p class="text-center small-muted mt-3 mb-0">Primo accesso? Clicca su «Password dimenticata?»: riceverai un codice via email per attivare l'account e scegliere la tua password.</p>
+      <p class="text-center small-muted mt-3 mb-0">Primo accesso o password dimenticata? Tocca «Password dimenticata?»: ti inviamo un codice sull'email istituzionale.</p>
     </div>
 
     <div id="reset-step1" class="hide">
       <h5>Recupero password</h5>
-      <p class="small-muted">Riceverai un codice via email, valido 15 minuti. Serve sia per il <b>primo accesso</b> sia per recuperare la password.</p>
+      <p class="small-muted">Riceverai un codice via email valido 15 minuti.</p>
       <input type="email" id="reset-email" class="form-control mb-3" placeholder="Email istituzionale">
       <div id="reset1-err" class="alert alert-danger py-2 hide"></div>
       <div id="reset1-ok" class="alert alert-success py-2 hide"></div>
@@ -380,6 +387,7 @@
   <div id="pane-orario" class="hide">
     <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
       <h4 class="mb-0">🕐 Orario</h4>
+      <button id="orario-tipo-btn" class="btn btn-sm btn-outline-primary hide" onclick="cambiaTipoOrario()"></button>
     </div>
     <!-- Ricerca docente (solo segreteria) -->
     <div id="orario-search-wrap" class="d-flex align-items-center gap-2 mb-3 hide" style="position:relative;">
@@ -517,6 +525,37 @@
   </div>
 </div>
 
+<!-- ══════════════ MODALE EMERGENZA (solo gestori) ══════════════ -->
+<div class="modal fade" id="modalEmergenza" tabindex="-1" data-bs-backdrop="static">
+  <div class="modal-dialog">
+    <div class="modal-content border-danger">
+      <div class="modal-header bg-danger text-white">
+        <h5 class="modal-title">🚨 Invia messaggio di emergenza</h5>
+        <button class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Chiudi"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-2">Verrà inviata <strong>subito a tutto il personale con le notifiche attive</strong> questa notifica:</p>
+        <div class="p-2 mb-3 rounded" style="background:#fff0f0;border:2px solid #dc3545;">
+          <div class="fw-bold text-danger">🚨 EMERGENZA REALE – NON È UN'ESERCITAZIONE</div>
+          <div class="small">È in corso una situazione di emergenza a scuola. NON si tratta di una prova. Segui il piano di emergenza e attendi istruzioni.</div>
+        </div>
+        <label class="form-label small mb-1" for="emerg-pwd">Per confermare, inserisci la tua password</label>
+        <input type="password" id="emerg-pwd" class="form-control mb-2" autocomplete="current-password">
+        <div id="emerg-err" class="alert alert-danger py-2 hide"></div>
+        <div id="emerg-ok" class="alert alert-success py-2 hide"></div>
+        <div id="emerg-loader" class="text-center hide"><div class="spinner-border spinner-border-sm text-danger"></div> Invio in corso...</div>
+      </div>
+      <div class="modal-footer justify-content-between">
+        <button class="btn btn-outline-secondary btn-sm" id="emerg-btn-prova" onclick="inviaProvaEmergenza()" title="Manda una notifica di prova, con testo diverso, solo ai tuoi dispositivi">Invia prova solo a me</button>
+        <div>
+          <button class="btn btn-secondary" data-bs-dismiss="modal">Annulla</button>
+          <button class="btn btn-danger fw-bold" id="emerg-btn-invia" onclick="inviaEmergenza()">INVIA EMERGENZA</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- ══════════════ MODALI ══════════════ -->
 <div class="modal fade" id="modalPwd" tabindex="-1">
   <div class="modal-dialog">
@@ -545,8 +584,7 @@
       </div>
       <div class="modal-body">
         <p class="mb-2"><b>Attenzione:</b> stai dichiarando la tua assenza al CdC di <span id="motivo-cdc-classe">—</span> del <span id="motivo-cdc-data">—</span>.</p>
-        <p class="small-muted mb-2">Una volta salvata, la motivazione sarà <b>definitiva</b> e non potrà essere modificata.</p>
-        <p class="small-muted mb-3">🔒 Indica solo il motivo in forma generica (es. «impegno concomitante», «motivi personali»): <b>non scrivere dati sulla salute</b> o altre informazioni sensibili.</p>
+        <p class="small-muted mb-3">Il coordinatore sarà avvisato. Potrai <b>annullare l'assenza</b> finché il CdC non si è svolto.</p>
         <label class="form-label fw-bold">Motivazione <span class="text-danger">*</span></label>
         <textarea id="motivo-testo" class="form-control" rows="4" maxlength="500" placeholder="Descrivi il motivo dell'assenza..."></textarea>
         <div class="d-flex justify-content-between mt-1">
@@ -603,20 +641,40 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
+<script src="firebase-app-compat.js"></script>
+<script src="firebase-messaging-compat.js"></script>
 <script>
 // ═══════════════════════════════════════════════════════════════
 // CONFIG
 // ═══════════════════════════════════════════════════════════════
-const API_URL = "https://script.google.com/macros/s/AKfycbxA-R4YB93Fr69ryhSTUN5oxiEd6cuPLCfLDThEeiUUbwDz2_bYycSfEFgk1i_J2vKE/exec";
+const API_URL = "https://script.google.com/macros/s/AKfycbx1n4GG2ifNYkvEBeHTPhKxxxgJckfA9NhEx5VPJEroJn68KF3Ex_w9StYIkif9Y63mZw/exec";
+
+// ── Notifiche push (Firebase Cloud Messaging) ──────────────────────────
+// Valori da recuperare dalla Firebase Console (Impostazioni progetto):
+// - FIREBASE_CONFIG: sezione "Generale" > "Le tue app" > app Web
+// - FCM_VAPID_KEY: sezione "Cloud Messaging" > "Certificati push web" > chiave coppia
+// Finché restano ai placeholder, le notifiche push sono semplicemente disattivate
+// (l'app funziona normalmente, l'email continua a partire comunque).
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyC1rsmLIVUr9drlaD9tNK1Iftj-V1taHY8",
+  authDomain: "rivapp-ed917.firebaseapp.com",
+  projectId: "rivapp-ed917",
+  storageBucket: "rivapp-ed917.firebasestorage.app",
+  messagingSenderId: "553925987080",
+  appId: "1:553925987080:web:b9c80e97abb6c24c9ffabd"
+};
+const FCM_VAPID_KEY = "BP2PeQiHR6SgTuLO40LeUx4fL4KBZxwIk6BQ847VdgIKK2Oe3h_5Bw7WDYqEm_-04Od7BiZhIWeQNvzUis4aX0M";
 
 let stateUser = null;
 let stateDashboard = null;
-let sessionToken = localStorage.getItem('cdc_token') || null;
+let sessionToken = null; try { sessionToken = localStorage.getItem('cdc_token') || null; } catch (e) {}
 let isSegreteria = false;
 
 // Stato orario
 let orarioDocentiList = [];    // lista docenti caricata una volta
 let orarioDocenteCorrente = null; // null = orario proprio
+let orarioTipoCorrente = '';      // '' = predefinito, 'serale' = orario serale (solo docenti con DS)
+let orarioTipoMostrato = 'diurno';
 
 const GIORNI_BREVI = ["LUN","MAR","MER","GIO","VEN","SAB","DOM"];
 
@@ -624,36 +682,86 @@ const GIORNI_BREVI = ["LUN","MAR","MER","GIO","VEN","SAB","DOM"];
 // API LAYER
 // ═══════════════════════════════════════════════════════════════
 async function apiCall(action, payload, tokenOverride) {
-  // Tutto viaggia in POST nel corpo della richiesta (mai nell'URL): password,
-  // codici e token di sessione non finiscono nella cronologia né nei log.
-  // "text/plain" evita la richiesta preliminare CORS, che Apps Script non gestisce.
+  // Dopo una modifica i dati in cache non sono più attendibili
+  if (/^(toggleEsonero|coordSetStato|cambiaVista|changePassword|processBooking)$/.test(action)) swrClear();
+  // POST con corpo JSON (text/plain evita il preflight CORS di Apps Script).
+  // Il token viaggia nel corpo, mai nell'URL: così non resta nei log né nella cronologia.
   const body = JSON.stringify({
     action: action,
     payload: payload || {},
-    token: (tokenOverride !== undefined ? tokenOverride : sessionToken) || null
+    token: (tokenOverride !== undefined ? tokenOverride : sessionToken) || ''
   });
-  const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-  const timer = ctrl ? setTimeout(function() { ctrl.abort(); }, 90000) : null;
   let res;
   try {
     res = await fetch(API_URL, {
-      method: 'POST', redirect: 'follow', cache: 'no-store', credentials: 'omit',
-      referrerPolicy: 'no-referrer',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: body,
-      signal: ctrl ? ctrl.signal : undefined
+      method: 'POST', redirect: 'follow', credentials: 'omit', referrerPolicy: 'no-referrer',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body
     });
   } catch (netErr) {
     throw new Error('Impossibile contattare il server. Controlla la connessione.');
-  } finally { if (timer) clearTimeout(timer); }
+  }
   let data;
   try { data = await res.json(); }
   catch (parseErr) { throw new Error('Risposta server non valida.'); }
-  if (data && data.code === 'AUTH') {
-    sessionToken = null; localStorage.removeItem('cdc_token'); logout();
+  if (data && data.code === 'AUTH' && tokenOverride === undefined) {
+    sessionToken = null; try { localStorage.removeItem('cdc_token'); } catch (e) {}
+    logout();
     throw new Error(data.error || 'Sessione scaduta.');
   }
   return data;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// CACHE "mostra subito, aggiorna dopo" (stale-while-revalidate)
+// Solo per letture non sensibili. Browser: sessionStorage (sparisce alla chiusura della scheda);
+// app installata: localStorage. Si svuota a ogni logout, login e modifica dei dati.
+// ═══════════════════════════════════════════════════════════════
+const SWR_AZIONI = { getDashboard:1, getCalendarioAttivita:1, getElencoAttivita:1, getScrutini:1, getBooks:1, getOrarioPerDocente:1 };
+const SWR_PREFIX = 'rivapp_c:';
+const SWR_MAX_ETA = 12 * 3600 * 1000;
+function _swrStore() { try { return _isAppInstalled() ? window.localStorage : window.sessionStorage; } catch (e) { return null; } }
+function _swrOk(action, payload) {
+  if (!SWR_AZIONI[action]) return false;
+  if (action === 'getOrarioPerDocente' && payload && payload.nomeDocente) return false;   // orari di altri: mai in cache
+  return true;
+}
+function _swrKey(action, payload) { return SWR_PREFIX + action + ':' + JSON.stringify(payload || {}); }
+function swrGet(action, payload) {
+  if (!_swrOk(action, payload)) return null;
+  const st = _swrStore(); if (!st) return null;
+  try {
+    const o = JSON.parse(st.getItem(_swrKey(action, payload)) || 'null');
+    if (o && o.t && (Date.now() - o.t) < SWR_MAX_ETA && o.d) return o.d;
+  } catch (e) {}
+  return null;
+}
+function swrPut(action, payload, data) {
+  if (!_swrOk(action, payload)) return;
+  const st = _swrStore(); if (!st) return;
+  try { st.setItem(_swrKey(action, payload), JSON.stringify({ t: Date.now(), d: data })); } catch (e) {}
+}
+function swrClear() {
+  [window.localStorage, window.sessionStorage].forEach(function(st) {
+    try {
+      const del = [];
+      for (let i = 0; i < st.length; i++) { const k = st.key(i); if (k && k.indexOf(SWR_PREFIX) === 0) del.push(k); }
+      del.forEach(function(k) { st.removeItem(k); });
+    } catch (e) {}
+  });
+}
+// Mostra subito la copia salvata (se c'è), poi sostituisce con i dati freschi dal server.
+// onData(dati, daCache, giaMostrato): daCache=true per la copia salvata; giaMostrato=true se i dati freschi arrivano dopo.
+function apiSWR(action, payload, onData) {
+  const c = swrGet(action, payload);
+  let mostrato = false;
+  if (c) { mostrato = true; try { onData(c, true, false); } catch (e) { console.log(e); } }
+  return apiCall(action, payload).then(function(res) {
+    const errore = !res || res.error || res.success === false;
+    if (!errore) swrPut(action, payload, res);
+    if (mostrato && errore) return res;          // meglio i dati vecchi di un errore a schermo
+    onData(res, false, mostrato);
+    return res;
+  }).catch(function(err) { if (mostrato) return null; throw err; });
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -672,7 +780,14 @@ function _formatDateISO(d) {
 }
 function escapeHtml(s) {
   if (s === null || s === undefined) return '';
-  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;').replace(/`/g,'&#096;');
+}
+// Nome di classe CSS sicuro (solo lettere, cifre, trattino, underscore)
+function cssSafe(s) { return String(s === null || s === undefined ? '' : s).replace(/[^A-Za-z0-9_-]/g, ''); }
+function checkPwdClient(p, email) {
+  if (p.length < 10) return 'La password deve avere almeno 10 caratteri.';
+  if (!/[A-Za-z]/.test(p) || !/\d/.test(p)) return 'La password deve contenere almeno una lettera e un numero.';
+  return '';
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -691,10 +806,10 @@ function doLogin() {
       document.getElementById('btn-login').disabled = false;
       if (!res.success) return showError('login-err', res.message || 'Errore login.');
       sessionToken = res.sessionToken;
-      localStorage.setItem('cdc_token', sessionToken);
+      try { localStorage.setItem('cdc_token', sessionToken); } catch (e) {}
+      swrClear();
       stateUser = res.user;
-      localStorage.setItem('cdc_user', JSON.stringify(res.user));
-      mostraDashboard();
+      mostraDashboard(res.dashboard);
     })
     .catch(function(err) {
       loaderLogin(false);
@@ -704,18 +819,26 @@ function doLogin() {
 }
 
 function logout() {
-  const tok = sessionToken;
+  if (sessionToken) {
+    // Tolgo questo dispositivo dalle notifiche e chiudo la sessione sul server
+    const tk = sessionToken;
+    let ft = null; try { ft = localStorage.getItem('rivapp_fcm'); } catch (e) {}
+    (ft ? apiCall('rimuoviFcmToken', { token: ft }, tk).catch(function(){}) : Promise.resolve())
+      .then(function() { return apiCall('logout', {}, tk); }).catch(function(){});
+  }
   sessionToken = null; stateUser = null; stateDashboard = null;
-  localStorage.removeItem('cdc_token'); localStorage.removeItem('cdc_user');
+  try { localStorage.removeItem('cdc_token'); localStorage.removeItem('cdc_user'); localStorage.removeItem('rivapp_fcm'); localStorage.removeItem('rivapp_fcm_ts'); } catch (e) {}
+  swrClear();
+  hide('btn-emergenza'); hide('btn-push'); hide('btn-vista');
+  document.getElementById('login-pwd').value = '';
+  hide('view-dashboard'); hide('navbar');
+  show('view-login');
+  hide('reset-step1'); hide('reset-step2');
+  document.getElementById('login-form').classList.remove('hide');
   isSegreteria = false;
-  // Ricarico la pagina: così elenchi di docenti, alunni, crediti, motivazioni
-  // e tutto ciò che era sullo schermo spariscono dalla memoria del dispositivo.
-  let fatto = false;
-  const riparti = function() { if (fatto) return; fatto = true; window.location.replace(window.location.pathname); };
-  if (tok) {
-    apiCall('logout', {}, tok).catch(function() {}).then(riparti);
-    setTimeout(riparti, 4000);
-  } else { riparti(); }
+  orarioDocentiList = [];
+  orarioDocenteCorrente = null;
+  orarioTipoCorrente = '';
 }
 
 function apriResetStep1() {
@@ -735,7 +858,6 @@ function inviaOTP() {
   apiCall('richiediResetOTP', { email: email })
     .then(function(res) {
       loaderLogin(false);
-      if (res && res.success === false) return showError('reset1-err', res.message || 'Richiesta non riuscita.');
       document.getElementById('reset-email-show').textContent = email;
       hide('reset-step1'); show('reset-step2');
       clearErr('reset2-err');
@@ -749,16 +871,13 @@ function confermaOTP() {
   const n2    = document.getElementById('reset-newpwd2').value;
   clearErr('reset2-err');
   if (!otp || otp.length !== 6) return showError('reset2-err', 'Inserisci il codice a 6 cifre.');
-  if (n1.length < 10) return showError('reset2-err', 'La password deve essere di almeno 10 caratteri (con lettere e numeri).');
+  { const pe = checkPwdClient(n1, email); if (pe) return showError('reset2-err', pe); }
   if (n1 !== n2) return showError('reset2-err', 'Le due password non coincidono.');
   loaderLogin(true);
   apiCall('confermaResetOTP', { email: email, codice: otp, newPwd: n1 })
     .then(function(res) {
       loaderLogin(false);
       if (!res.success) return showError('reset2-err', res.message);
-      document.getElementById('reset-otp').value = '';
-      document.getElementById('reset-newpwd').value = '';
-      document.getElementById('reset-newpwd2').value = '';
       alert('Password impostata. Ora puoi accedere.');
       tornaLogin();
       document.getElementById('login-email').value = email;
@@ -779,12 +898,14 @@ function cambiaPwd() {
   const n1 = document.getElementById('pwd-new').value;
   const n2 = document.getElementById('pwd-new2').value;
   hide('pwd-err'); hide('pwd-ok');
-  if (n1.length < 10) return showError('pwd-err', 'Minimo 10 caratteri, con lettere e numeri.');
+  { const pe = checkPwdClient(n1, ''); if (pe) return showError('pwd-err', pe); }
   if (n1 !== n2) return showError('pwd-err', 'Le password non coincidono.');
   apiCall('changePassword', { oldPwd: o, newPwd: n1 })
     .then(function(res) {
       if (!res.success) return showError('pwd-err', res.message);
-      showOk('pwd-ok', 'Password aggiornata.');
+      // Il server chiude tutte le sessioni dopo il cambio password: aggiorno il mio token
+      if (res.sessionToken) { sessionToken = res.sessionToken; try { localStorage.setItem('cdc_token', sessionToken); } catch (e) {} }
+      showOk('pwd-ok', 'Password aggiornata. Gli altri dispositivi dovranno rifare l\'accesso.');
       setTimeout(function() { bootstrap.Modal.getInstance(document.getElementById('modalPwd')).hide(); }, 1200);
     })
     .catch(function(err) { showError('pwd-err', err.message); });
@@ -793,24 +914,268 @@ function cambiaPwd() {
 // ═══════════════════════════════════════════════════════════════
 // DASHBOARD
 // ═══════════════════════════════════════════════════════════════
-function mostraDashboard() {
+function mostraDashboard(dash) {
   hide('view-login'); show('view-dashboard'); show('navbar');
   document.getElementById('user-info').textContent = stateUser.displayName + ' (' + stateUser.email + ')';
-  caricaDashboard();
+  avviaControlloInattivita();
+  if (dash && !dash.error) { swrPut('getDashboard', {}, dash); applicaDashboard(dash, false); }
+  else caricaDashboard();
+  // Le notifiche si attivano dopo che la schermata è già pronta (non rallentano l'apertura)
+  setTimeout(initPushNotifications, 1500);
 }
 
-function caricaDashboard() {
-  loaderDash(true);
-  apiCall('getDashboard', {})
+// ═══════════════════════════════════════════════════════════════
+// NOTIFICHE PUSH (Firebase Cloud Messaging)
+// ═══════════════════════════════════════════════════════════════
+let _fcmInitDone = false;
+
+function _miniToast(msg) {
+  let cont = document.getElementById('mini-toast-container');
+  if (!cont) {
+    cont = document.createElement('div');
+    cont.id = 'mini-toast-container';
+    cont.style.cssText = 'position:fixed;top:16px;right:16px;z-index:2000;max-width:320px;';
+    document.body.appendChild(cont);
+  }
+  const el = document.createElement('div');
+  el.style.cssText = 'background:#0d6efd;color:#fff;padding:10px 14px;border-radius:8px;' +
+    'margin-top:8px;font-size:.9rem;box-shadow:0 4px 12px rgba(0,0,0,.15);';
+  el.textContent = msg;
+  cont.appendChild(el);
+  setTimeout(function() { el.remove(); }, 6000);
+}
+
+function _push_supportato() {
+  return ('Notification' in window) && ('serviceWorker' in navigator) && ('PushManager' in window) && typeof firebase !== 'undefined';
+}
+
+// Spiega perché le notifiche non sono disponibili (così non resta nessun silenzio)
+function _pushMotivi() {
+  const m = [];
+  if (!('Notification' in window)) m.push('questo browser non supporta le notifiche');
+  if (!('serviceWorker' in navigator)) m.push('il service worker non è disponibile (serve una connessione sicura https)');
+  if (!('PushManager' in window)) m.push('le notifiche push non sono attive in questa modalità. Su iPhone/iPad (iOS 16.4 o successivo) apri RivApp dall\'icona sulla schermata Home, non da Safari');
+  if (typeof firebase === 'undefined') m.push('la libreria Firebase non è stata caricata: controlla che firebase-app-compat.js e firebase-messaging-compat.js siano nella stessa cartella di Index.html su GitHub');
+  return m;
+}
+function _pushErrore(err, daClick) {
+  const b = document.getElementById('btn-push');
+  if (b) { b.classList.remove('hide'); b.textContent = '🔔 Riprova ad attivare le notifiche'; }
+  console.log('Notifiche non attivate:', err && (err.code || err.message));
+  if (daClick) alert('Impossibile attivare le notifiche: ' + ((err && (err.code ? err.code + ' - ' : '') + (err.message || '')) || 'errore sconosciuto'));
+}
+
+function initPushNotifications() {
+  const b = document.getElementById('btn-push');
+  if (!_push_supportato()) {
+    if (b) { b.classList.remove('hide'); b.textContent = '🔕 Notifiche non disponibili'; }   // si tocca per vedere il motivo
+    return;
+  }
+  if (Notification.permission === 'granted') { attivaPush(false); }
+  else if (Notification.permission === 'default') { if (b) b.classList.remove('hide'); }
+  else { if (b) { b.classList.remove('hide'); b.textContent = '🔕 Notifiche bloccate'; } }
+}
+
+// Su iPhone/iPad il permesso si può chiedere solo dopo un tocco dell'utente: per questo c'è il pulsante.
+function attivaPush(daClick) {
+  if (!_push_supportato()) { if (daClick) alert('Notifiche non disponibili su questo dispositivo:\n- ' + _pushMotivi().join('\n- ')); return; }
+  if (Notification.permission === 'denied') {
+    if (daClick) alert('Le notifiche sono bloccate per RivApp. Riattivale dalle impostazioni del browser o del telefono.');
+    return;
+  }
+  try {
+    if (!firebase.apps || !firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+    const messaging = firebase.messaging();
+    if (!_fcmInitDone) {
+      messaging.onMessage(function(payload) {
+        const d = (payload && payload.data) || {};
+        if (d.tipo === 'EMERGENZA') _bannerEmergenza(d.titolo, d.testo);
+        else _miniToast(String(d.titolo || 'RivApp') + (d.testo ? ': ' + d.testo : ''));
+      });
+      _fcmInitDone = true;
+    }
+    navigator.serviceWorker.ready.then(function(registration) {
+      return Notification.requestPermission().then(function(perm) {
+        if (perm !== 'granted') { if (daClick) alert(perm === 'denied' ? 'Hai negato le notifiche: riattivale dalle impostazioni del telefono o del browser per RivApp.' : 'Permesso notifiche non concesso.'); initPushNotifications(); return; }
+        return messaging.getToken({ vapidKey: FCM_VAPID_KEY, serviceWorkerRegistration: registration }).then(function(tok) {
+          if (!tok) { _pushErrore({ message: 'nessun codice dispositivo ricevuto da Firebase' }, daClick); return; }
+          // Già registrato da questo dispositivo di recente: salto la chiamata al server (ripeto ogni 7 giorni)
+          let prev = null, ts = 0;
+          try { prev = localStorage.getItem('rivapp_fcm'); ts = parseInt(localStorage.getItem('rivapp_fcm_ts') || '0', 10) || 0; } catch (e) {}
+          if (!daClick && prev === tok && ts && (Date.now() - ts) < 7 * 24 * 3600 * 1000) { hide('btn-push'); return; }
+          return apiCall('registraFcmToken', { token: tok }).then(function(r) {
+            if (r && r.success) {
+              try { localStorage.setItem('rivapp_fcm', tok); localStorage.setItem('rivapp_fcm_ts', String(Date.now())); } catch (e) {}
+              hide('btn-push');
+              if (daClick) _miniToast('Notifiche attivate su questo dispositivo.');
+            } else { _pushErrore({ message: (r && r.message) || 'registrazione rifiutata dal server' }, daClick); }
+          });
+        });
+      });
+    }).catch(function(err) { _pushErrore(err, daClick); });
+  } catch (e) { _pushErrore(e, daClick); }
+}
+
+// Avviso a tutto schermo quando l'emergenza arriva con l'app aperta
+function _bannerEmergenza(titolo, testo) {
+  let el = document.getElementById('emergenza-banner');
+  if (el) el.remove();
+  el = document.createElement('div');
+  el.id = 'emergenza-banner';
+  el.setAttribute('role', 'alertdialog');
+  el.style.cssText = 'position:fixed;inset:0;z-index:3000;background:#b00020;color:#fff;display:flex;flex-direction:column;' +
+    'align-items:center;justify-content:center;text-align:center;padding:24px;';
+  const h = document.createElement('div'); h.style.cssText = 'font-size:1.8rem;font-weight:800;margin-bottom:16px;';
+  h.textContent = String(titolo || '🚨 EMERGENZA REALE – NON È UN\'ESERCITAZIONE').slice(0, 120);
+  const p = document.createElement('div'); p.style.cssText = 'font-size:1.2rem;max-width:560px;margin-bottom:24px;';
+  p.textContent = String(testo || '').slice(0, 300);
+  const b = document.createElement('button'); b.className = 'btn btn-light btn-lg'; b.textContent = 'Ho letto';
+  b.addEventListener('click', function() { el.remove(); });
+  el.appendChild(h); el.appendChild(p); el.appendChild(b);
+  document.body.appendChild(el);
+  if (navigator.vibrate) { try { navigator.vibrate([600, 200, 600, 200, 600]); } catch (e) {} }
+}
+
+// ── Messaggio di emergenza (solo gestori: il server ricontrolla sempre) ──
+function apriEmergenza() {
+  document.getElementById('emerg-pwd').value = '';
+  hide('emerg-err'); hide('emerg-ok'); hide('emerg-loader');
+  document.getElementById('emerg-btn-invia').disabled = false;
+  document.getElementById('emerg-btn-prova').disabled = false;
+  new bootstrap.Modal(document.getElementById('modalEmergenza')).show();
+}
+function _emergBusy(on) {
+  on ? show('emerg-loader') : hide('emerg-loader');
+  document.getElementById('emerg-btn-invia').disabled = on;
+  document.getElementById('emerg-btn-prova').disabled = on;
+}
+function inviaEmergenza() {
+  const pwd = document.getElementById('emerg-pwd').value;
+  hide('emerg-err'); hide('emerg-ok');
+  if (!pwd) return showError('emerg-err', 'Inserisci la tua password per confermare.');
+  if (!confirm('Confermi l\'invio dell\'EMERGENZA REALE a tutto il personale?')) return;
+  _emergBusy(true);
+  apiCall('inviaEmergenza', { password: pwd })
     .then(function(res) {
+      _emergBusy(false);
+      document.getElementById('emerg-pwd').value = '';
+      if (res && res.success) {
+        showOk('emerg-ok', res.message || 'Messaggio di emergenza inviato.');
+        document.getElementById('emerg-btn-invia').disabled = true;
+      } else { showError('emerg-err', (res && (res.message || res.error)) || 'Invio non riuscito.'); }
+    })
+    .catch(function(err) { _emergBusy(false); showError('emerg-err', err.message); });
+}
+function inviaProvaEmergenza() {
+  hide('emerg-err'); hide('emerg-ok');
+  _emergBusy(true);
+  apiCall('inviaProvaEmergenza', {})
+    .then(function(res) {
+      _emergBusy(false);
+      if (res && res.success) showOk('emerg-ok', res.message || 'Prova inviata ai tuoi dispositivi.');
+      else showError('emerg-err', (res && (res.message || res.error)) || 'Invio della prova non riuscito.');
+    })
+    .catch(function(err) { _emergBusy(false); showError('emerg-err', err.message); });
+}
+
+// ── Cambio visione personale / segreteria (solo account abilitato dal server) ──
+function _aggiornaBtnVista(res) {
+  const b = document.getElementById('btn-vista');
+  if (!b) return;
+  if (res && res.puoCambiaVista === true) {
+    b.textContent = res.vistaSegreteria ? 'Passa alla visione personale' : 'Passa alla visione segreteria';
+    b.dataset.vista = res.vistaSegreteria ? 'PERSONALE' : 'SEGRETERIA';
+    b.classList.remove('hide');
+  } else { b.classList.add('hide'); }
+}
+function cambiaVista() {
+  const b = document.getElementById('btn-vista');
+  const nuova = b && b.dataset.vista;
+  if (nuova !== 'SEGRETERIA' && nuova !== 'PERSONALE') return;
+  b.disabled = true;
+  apiCall('cambiaVista', { vista: nuova })
+    .then(function(res) {
+      b.disabled = false;
+      if (!res || !res.success) { alert((res && res.message) || 'Operazione non riuscita.'); return; }
+      // azzero i dati in memoria della visione precedente e ricarico tutto dal server
+      orarioDocentiList = []; orarioDocenteCorrente = null; orarioTipoCorrente = ''; stateDashboard = null;
+      try { calState.datiMese = null; } catch (e) {}
+      caricaDashboard();
+    })
+    .catch(function(err) { b.disabled = false; alert(err.message); });
+}
+
+// ── Occhio per mostrare/nascondere la password ──
+function installaOcchi() {
+  document.querySelectorAll('input[type="password"]').forEach(function(inp) {
+    if (inp.dataset.occhio) return;
+    inp.dataset.occhio = '1';
+    const wrap = document.createElement('div');
+    const margini = (inp.className.match(/\b[mp][tbxy]?-\d\b/g) || []).filter(function(c) { return /^m/.test(c); });
+    margini.forEach(function(c) { inp.classList.remove(c); });
+    wrap.className = 'pw-wrap ' + margini.join(' ');
+    inp.parentNode.insertBefore(wrap, inp);
+    wrap.appendChild(inp);
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'pw-eye'; b.tabIndex = -1;
+    b.setAttribute('aria-label', 'Mostra password');
+    b.innerHTML = '<i class="bi bi-eye"></i>';
+    let timer = null;
+    function nascondi() { inp.type = 'password'; b.innerHTML = '<i class="bi bi-eye"></i>'; b.setAttribute('aria-label', 'Mostra password'); }
+    b.addEventListener('click', function() {
+      if (inp.type === 'password') {
+        inp.type = 'text'; b.innerHTML = '<i class="bi bi-eye-slash"></i>'; b.setAttribute('aria-label', 'Nascondi password');
+        clearTimeout(timer); timer = setTimeout(nascondi, 20000);   // si richiude da sola
+      } else { clearTimeout(timer); nascondi(); }
+      inp.focus();
+    });
+    wrap.appendChild(b);
+  });
+}
+document.addEventListener('DOMContentLoaded', installaOcchi);
+
+// ── Disconnessione per inattività (solo da browser: nell'app installata non succede) ──
+const IDLE_MAX_MS = 10 * 60 * 1000;
+let _idleLast = Date.now(), _idleScritto = 0, _idleAttivo = false;
+function _idleTocca() {
+  const n = Date.now(); _idleLast = n;
+  if (n - _idleScritto > 5000) { _idleScritto = n; try { localStorage.setItem('rivapp_last', String(n)); } catch (e) {} }
+}
+function _idleUltimo() {
+  let st = 0; try { st = parseInt(localStorage.getItem('rivapp_last') || '0', 10) || 0; } catch (e) {}
+  return Math.max(_idleLast, st);
+}
+function _idleControlla() {
+  if (!sessionToken || _isAppInstalled()) return;
+  if (Date.now() - _idleUltimo() > IDLE_MAX_MS) {
+    logout();
+    showError('login-err', 'Sei stato disconnesso dopo 10 minuti di inattività. Accedi di nuovo.');
+  }
+}
+function avviaControlloInattivita() {
+  _idleTocca();
+  if (_idleAttivo) return;
+  _idleAttivo = true;
+  ['mousemove','mousedown','keydown','touchstart','scroll','click'].forEach(function(ev) {
+    document.addEventListener(ev, _idleTocca, { passive: true, capture: true });
+  });
+  setInterval(_idleControlla, 15000);
+  document.addEventListener('visibilitychange', function() { if (!document.hidden) _idleControlla(); });
+}
+
+function applicaDashboard(res, giaMostrato) {
       loaderDash(false);
       if (res.error) return alert('Errore: ' + res.error);
       stateDashboard = res;
       isSegreteria = !!res.isSegreteria;
+      if (res.puoEmergenza === true) show('btn-emergenza'); else hide('btn-emergenza');
+      _aggiornaBtnVista(res);
 
       // Tab sempre visibili a tutti
       document.getElementById('tab-biblioteca').classList.remove('hide');
-      document.getElementById('tab-crediti').classList.remove('hide');
+      // "Crediti": solo docenti con S o DS in Rubrica (il server lo ricontrolla)
+      if (res.puoCrediti === true) document.getElementById('tab-crediti').classList.remove('hide');
+      else document.getElementById('tab-crediti').classList.add('hide');
 
       if (res.isSegreteria) {
         // Segreteria: nasconde "I miei CdC" ed "Evacuazione", mostra tutto il resto
@@ -824,7 +1189,7 @@ function caricaDashboard() {
         document.getElementById('tab-biblioteca').classList.remove('hide');
 
         renderSegreteria(res.segreteria);
-        switchTab('segr');
+        if (!giaMostrato) switchTab('segr');
         return;
       }
 
@@ -839,8 +1204,12 @@ function caricaDashboard() {
       show('tab-orario');
       show('tab-scrutini');
       document.getElementById('tab-evac').classList.remove('hide');
-      switchTab('cdc');
-    })
+      if (!giaMostrato) switchTab('cdc');
+}
+
+function caricaDashboard() {
+  loaderDash(true);
+  apiSWR('getDashboard', {}, function(res, daCache, giaMostrato) { applicaDashboard(res, giaMostrato); })
     .catch(function(err) { loaderDash(false); alert('Errore server: ' + err.message); });
 }
 
@@ -893,8 +1262,8 @@ function renderCdcList(d) {
       '<strong>Classe ' + escapeHtml(c.classe) + '</strong>' +
       (c.coordinata ? ' <span class="badge bg-primary">Coordini</span>' : '') +
       '<br><small class="small-muted">' + escapeHtml(c.dataIT) + ' · ' + escapeHtml(c.oraInizio) + '-' + escapeHtml(c.oraFine) +
-      ' (' + c.durataOre + 'h)' + (c.aula ? ' · Aula ' + escapeHtml(c.aula) : '') + '</small>' +
-      '<div class="mt-1 stato-' + stato + '">Stato: ' + statoLabel(stato) + '</div>';
+      ' (' + escapeHtml(c.durataOre) + 'h)' + (c.aula ? ' · Aula ' + escapeHtml(c.aula) : '') + '</small>' +
+      '<div class="mt-1 stato-' + cssSafe(stato) + '">Stato: ' + statoLabel(stato) + '</div>';
     const right = document.createElement('div');
     if (passato) {
       right.innerHTML = '<span class="badge bg-secondary">Concluso</span>';
@@ -906,7 +1275,13 @@ function renderCdcList(d) {
       btnVedi.onclick = function() {
         alert('La tua motivazione:\n\n"' + (c.motivazione || '(nessuna motivazione salvata)') + '"');
       };
+      right.className = 'd-flex flex-wrap gap-2 justify-content-end';
       right.appendChild(btnVedi);
+      const btnAnn = document.createElement('button');
+      btnAnn.className = 'btn btn-sm btn-outline-success';
+      btnAnn.textContent = '↩️ Annulla assenza';
+      btnAnn.onclick = function() { annullaAssenza(c); };
+      right.appendChild(btnAnn);
     } else {
       // Stato PARTECIPA (default): può dichiararsi assente
       const btnAss = document.createElement('button');
@@ -925,7 +1300,7 @@ function renderCdcList(d) {
 function statoLabel(s) {
   if (s === 'PARTECIPA') return 'Partecipo';
   if (s === 'ASSENTE')   return 'Assente';
-  return s;
+  return escapeHtml(s);
 }
 
 function aggiornaContatoreOre(ore, soglia) {
@@ -948,6 +1323,19 @@ function apriModalMotivazione(cdc) {
   document.getElementById('motivo-count').textContent = '0';
   hide('motivo-err');
   new bootstrap.Modal(document.getElementById('modalMotivazione')).show();
+}
+
+function annullaAssenza(cdc) {
+  if (!cdc || !cdc.id) return;
+  if (!confirm('Vuoi annullare la tua assenza al CdC di ' + cdc.classe + ' del ' + cdc.dataIT + '?\n\nLa motivazione verrà cancellata e il coordinatore sarà avvisato.')) return;
+  loaderDash(true);
+  apiCall('toggleEsonero', { idCdc: cdc.id, nuovoStato: 'PARTECIPA', forzaSottosoglia: false, motivazione: '' })
+    .then(function(res) {
+      loaderDash(false);
+      if (!res || !res.success) { alert((res && res.message) || 'Operazione non riuscita.'); return; }
+      caricaDashboard();
+    })
+    .catch(function(err) { loaderDash(false); alert('Errore server: ' + err.message); });
 }
 
 function annullaMotivazione() {
@@ -1014,7 +1402,7 @@ function renderCoordDetail(res) {
     const tr = document.createElement('tr');
     const tdNome = document.createElement('td'); tdNome.textContent = d.displayName;
     const tdStato = document.createElement('td');
-    let statoHtml = '<span class="stato-' + d.stato + '">' + statoLabel(d.stato) + '</span>';
+    let statoHtml = '<span class="stato-' + cssSafe(d.stato) + '">' + statoLabel(d.stato) + '</span>';
     if (d.stato === 'ASSENTE' && d.motivazione) {
       statoHtml += '<br><small class="small-muted" style="white-space:pre-wrap;">📝 ' + escapeHtml(d.motivazione) + '</small>';
     }
@@ -1069,8 +1457,8 @@ function filtraSegr() {
     if (d.sotto) tr.className = 'row-sotto';
     const ab = d.haAccount ? '' : ' <span class="badge bg-secondary" title="Non ha ancora effettuato il primo accesso">no login</span>';
     tr.innerHTML = '<td>' + escapeHtml(d.displayName) + ab + '<br><small class="small-muted">' + escapeHtml(d.email) + '</small></td>' +
-      '<td class="text-end">' + d.oreSett + '</td><td class="text-end">' + d.soglia + '</td><td class="text-end">' + d.oreTot + '</td>' +
-      '<td class="text-end ' + (d.sotto?'counter-red':'counter-green') + '">' + d.orePart + '</td>' +
+      '<td class="text-end">' + escapeHtml(d.oreSett) + '</td><td class="text-end">' + escapeHtml(d.soglia) + '</td><td class="text-end">' + escapeHtml(d.oreTot) + '</td>' +
+      '<td class="text-end ' + (d.sotto?'counter-red':'counter-green') + '">' + escapeHtml(d.orePart) + '</td>' +
       '<td>' + (d.sotto ? '<span class="badge bg-danger">Sotto soglia</span>' : '<span class="badge bg-success">OK</span>') + '</td>';
     tbody.appendChild(tr);
   });
@@ -1096,8 +1484,7 @@ if (oggiInit.getFullYear() < 2025 || (oggiInit.getFullYear() === 2025 && oggiIni
 
 function caricaCalendarioAttivita() {
   loaderDash(true);
-  apiCall('getCalendarioAttivita', { mese: calState.meseCorrente, anno: calState.annoCorrente })
-    .then(function(res) { loaderDash(false); calState.datiMese = res; calState.mesiDisponibili = res.mesiDisponibili || []; renderCalendario(); })
+  apiSWR('getCalendarioAttivita', { mese: calState.meseCorrente, anno: calState.annoCorrente }, function(res) { loaderDash(false); calState.datiMese = res; calState.mesiDisponibili = res.mesiDisponibili || []; renderCalendario(); })
     .catch(function(err) { loaderDash(false); alert('Errore caricamento calendario: ' + err.message); });
 }
 function cambiaMese(delta) {
@@ -1143,13 +1530,14 @@ function renderCalendario() {
     cell.className = 'cal-cell';
     if (dataISO === oggiISO) cell.classList.add('today');
     let html = '<div class="cal-day-num">' + g + '</div>';
-    attivitaGiorno.forEach(function(att) {
-      html += '<span class="cal-attivita-badge" title="' + escapeHtml(att) + '">' + escapeHtml(att) + '</span>';
-    });
     cell.innerHTML = html;
-    const badges = cell.querySelectorAll('.cal-attivita-badge');
-    attivitaGiorno.forEach(function(att, k) {
-      if (badges[k]) badges[k].addEventListener('click', function(ev) { ev.stopPropagation(); apriDettaglioAttivita(att); });
+    attivitaGiorno.forEach(function(att) {
+      const bd = document.createElement('span');
+      bd.className = 'cal-attivita-badge';
+      bd.title = String(att);
+      bd.textContent = String(att);
+      bd.addEventListener('click', function(ev) { ev.stopPropagation(); apriDettaglioAttivita(att); });
+      cell.appendChild(bd);
     });
     if (attivitaGiorno.length > 0) {
       cell.style.cursor = 'pointer';
@@ -1178,8 +1566,8 @@ function renderModaleAttivita(res) {
   else {
     let html = '';
     res.mesi.forEach(function(m) {
-      html += '<div class="detail-month-block"><h6>' + m.mese + ' ' + m.anno + '</h6><div class="d-flex flex-wrap gap-1">';
-      m.giorni.forEach(function(g) { html += '<span class="badge bg-light text-dark border">' + g.giornoSettimana + ' ' + g.numeroGiorno + '</span>'; });
+      html += '<div class="detail-month-block"><h6>' + escapeHtml(m.mese) + ' ' + escapeHtml(m.anno) + '</h6><div class="d-flex flex-wrap gap-1">';
+      m.giorni.forEach(function(g) { html += '<span class="badge bg-light text-dark border">' + escapeHtml(g.giornoSettimana) + ' ' + escapeHtml(g.numeroGiorno) + '</span>'; });
       html += '</div></div>';
     });
     body.innerHTML = html;
@@ -1194,8 +1582,7 @@ function toggleVistaElenco() {
 }
 function caricaElencoAttivita() {
   loaderDash(true);
-  apiCall('getElencoAttivita', {})
-    .then(function(res) { loaderDash(false); renderElencoAttivita(res); })
+  apiSWR('getElencoAttivita', {}, function(res) { loaderDash(false); renderElencoAttivita(res); })
     .catch(function(err) { loaderDash(false); alert('Errore: ' + err.message); });
 }
 function renderElencoAttivita(lista) {
@@ -1245,8 +1632,7 @@ function _fetchOrario(nomeDocente) {
   const ldr = document.getElementById('orario-loader');
   ldr.classList.remove('hide');
   document.getElementById('orario-container').innerHTML = '';
-  apiCall('getOrarioPerDocente', { nomeDocente: nomeDocente || '' })
-    .then(function(res) {
+  apiSWR('getOrarioPerDocente', { nomeDocente: nomeDocente || '', tipo: orarioTipoCorrente || '' }, function(res) {
       ldr.classList.add('hide');
       if (res.error) { document.getElementById('orario-nome-docente').textContent = res.error; return; }
       renderOrario(res);
@@ -1255,6 +1641,11 @@ function _fetchOrario(nomeDocente) {
       ldr.classList.add('hide');
       document.getElementById('orario-nome-docente').textContent = 'Errore: ' + err.message;
     });
+}
+
+function cambiaTipoOrario() {
+  orarioTipoCorrente = (orarioTipoMostrato === 'serale') ? 'diurno' : 'serale';
+  _fetchOrario(orarioDocenteCorrente);
 }
 
 function filtraDocentiOrario() {
@@ -1277,6 +1668,7 @@ function filtraDocentiOrario() {
       document.getElementById('orario-docente-input').value = d.displayName;
       sugg.innerHTML = '';
       orarioDocenteCorrente = d.displayName;
+      orarioTipoCorrente = '';
       _fetchOrario(d.displayName);
     };
     sugg.appendChild(item);
@@ -1295,20 +1687,34 @@ function resetRicercaDocente() {
   document.getElementById('orario-docente-input').value = '';
   document.getElementById('orario-docenti-suggerimenti').innerHTML = '';
   orarioDocenteCorrente = null;
+  orarioTipoCorrente = '';
+  document.getElementById('orario-tipo-btn').classList.add('hide');
   document.getElementById('orario-nome-docente').textContent = 'Cerca un docente per visualizzarne l\'orario.';
   document.getElementById('orario-container').innerHTML = '';
 }
 
-function _tabellaOrario(orario, numOre) {
+function renderOrario(data) {
+  orarioTipoMostrato = data.tipo === 'serale' ? 'serale' : 'diurno';
+  const btnTipo = document.getElementById('orario-tipo-btn');
+  if (btnTipo) {
+    if (data.doppio) {
+      btnTipo.textContent = orarioTipoMostrato === 'serale' ? '☀️ Passa all\'orario diurno' : '🌙 Passa all\'orario serale';
+      btnTipo.classList.remove('hide');
+    } else { btnTipo.classList.add('hide'); }
+  }
+  const etichettaTipo = data.tipo === 'serale' ? ' 🌙 (corso Serale)' : '';
+  document.getElementById('orario-nome-docente').textContent = 'Docente: ' + data.nome + etichettaTipo;
   const giorni = ["lunedì","martedì","mercoledì","giovedì","venerdì"];
+  const orario = data.orario;
+  const numOre = data.numOre || 8;
   let html = '<table class="table table-bordered table-sm tbl-orario">';
   html += '<thead><tr><th class="ora-label">Ora</th>';
-  giorni.forEach(function(g) { html += '<th>' + g.charAt(0).toUpperCase() + g.slice(1) + '</th>'; });
+  giorni.forEach(function(g) { html += '<th>' + escapeHtml(g.charAt(0).toUpperCase() + g.slice(1)) + '</th>'; });
   html += '</tr></thead><tbody>';
   for (let ora = 1; ora <= numOre; ora++) {
     html += '<tr><td class="ora-label">' + ora + 'ª</td>';
     giorni.forEach(function(g) {
-      const cella = (orario && orario[g] && orario[g][ora]) ? orario[g][ora] : null;
+      const cella = (orario[g] && orario[g][ora]) ? orario[g][ora] : null;
       if (cella) {
         html += '<td class="bg-ora">';
         if (cella.materia) html += '<span class="materia-badge">' + escapeHtml(cella.materia) + '</span><br>';
@@ -1323,23 +1729,6 @@ function _tabellaOrario(orario, numOre) {
     html += '</tr>';
   }
   html += '</tbody></table>';
-  return html;
-}
-
-function renderOrario(data) {
-  const doppio = data.tipo === 'diurno+serale';
-  const etichettaTipo = data.tipo === 'serale' ? ' 🌙 (corso Serale)' : (doppio ? ' ☀️🌙 (Diurno e Serale)' : '');
-  document.getElementById('orario-nome-docente').textContent = 'Docente: ' + data.nome + etichettaTipo;
-  let html = '';
-  if (doppio) {
-    html += '<h6 class="mt-2 mb-2">☀️ Corso diurno</h6>';
-    html += _tabellaOrario(data.orario, data.numOre || 8);
-    html += '<h6 class="mt-4 mb-2">🌙 Corso serale</h6>';
-    if (data.orarioSerale) html += _tabellaOrario(data.orarioSerale, data.numOreSerale || 4);
-    else html += '<div class="alert alert-warning py-2">' + escapeHtml(data.avvisoSerale || 'Orario serale non disponibile.') + '</div>';
-  } else {
-    html += _tabellaOrario(data.orario, data.numOre || 8);
-  }
   document.getElementById('orario-container').innerHTML = html;
 }
 
@@ -1376,8 +1765,60 @@ function renderListaMotivazioni(lista) {
     '<input type="text" id="motivazioni-search" class="form-control mb-3" ' +
     'placeholder="🔍 Filtra per docente o classe..." oninput="filtraMotivazioni()">' +
     '<div id="motivazioni-content"></div>';
+  if (isSegreteria) {
+    const nomi = {};
+    motivazioniDataGlobale.forEach(function(m) { nomi[m.docente] = true; });
+    let opz = '<option value="">Tutti i docenti</option>';
+    Object.keys(nomi).sort().forEach(function(n) { opz += '<option value="' + escapeHtml(n) + '">' + escapeHtml(n) + '</option>'; });
+    const bar = document.createElement('div');
+    bar.className = 'd-flex flex-wrap align-items-center gap-2 mb-3 p-2 bg-light rounded';
+    bar.innerHTML = '<span class="small fw-bold">Report CdC:</span>' +
+      '<select id="motivazioni-export-doc" class="form-select form-select-sm" style="max-width:260px;">' + opz + '</select>' +
+      '<button class="btn btn-sm btn-outline-success" onclick="esportaCsvAssenze()">⬇️ Esporta CSV</button>';
+    body.insertBefore(bar, body.firstChild);
+  }
   document.getElementById('motivazioni-search').focus();
   _renderMotivazioniFiltered(motivazioniDataGlobale);
+}
+
+function _scaricaCsv(righe, nomeFile) {
+  const csv = righe.map(function(r) {
+    return r.map(function(v) {
+      let s = String(v === null || v === undefined ? '' : v);
+      if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?$/.test(s)) s = "'" + s;   // niente formule eseguite da Excel
+      s = s.replace(/"/g, '""');
+      return '"' + s + '"';
+    }).join(';');
+  }).join('\r\n');
+  const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = nomeFile;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// Report delle assenze ai CdC (con motivazione): di tutti i docenti o di uno solo. Solo segreteria.
+function esportaCsvAssenze() {
+  if (!isSegreteria) return;
+  const sel = document.getElementById('motivazioni-export-doc');
+  const doc = sel ? sel.value : '';
+  const lista = (motivazioniDataGlobale || []).filter(function(m) { return !doc || m.docente === doc; });
+  if (lista.length === 0) { alert('Nessuna assenza da esportare.'); return; }
+  const oreDoc = {};
+  lista.forEach(function(m) { oreDoc[m.docente] = (oreDoc[m.docente] || 0) + (parseFloat(m.durataOre) || 0); });
+  const righe = [['Docente', 'Email', 'Classe', 'Data CdC', 'Ora inizio', 'Ora fine', 'Durata (ore)', 'Motivazione', 'Registrata il', 'Totale ore assenza docente']];
+  lista.slice().sort(function(a, b) {
+    return a.docente.localeCompare(b.docente) || (a.dataCdc < b.dataCdc ? -1 : a.dataCdc > b.dataCdc ? 1 : 0);
+  }).forEach(function(m) {
+    righe.push([m.docente, m.emailDocente, m.classe, m.dataCdcIT, m.oraInizio, m.oraFine,
+                (m.durataOre === undefined || m.durataOre === null) ? '' : m.durataOre,
+                m.motivazione, m.quando, Math.round(oreDoc[m.docente] * 100) / 100]);
+  });
+  const oggi = new Date();
+  const stamp = oggi.getFullYear() + '-' + String(oggi.getMonth() + 1).padStart(2, '0') + '-' + String(oggi.getDate()).padStart(2, '0');
+  const chi = doc ? doc.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '') : 'tutti';
+  _scaricaCsv(righe, 'assenze_cdc_' + chi + '_' + stamp + '.csv');
 }
 
 function filtraMotivazioni() {
@@ -1433,8 +1874,7 @@ function _renderMotivazioniFiltered(lista) {
 // ═══════════════════════════════════════════════════════════════
 function caricaScrutini() {
   loaderDash(true);
-  apiCall('getScrutini', {})
-    .then(function(res) { loaderDash(false); if (res.error) return alert('Errore: ' + res.error); renderScrutini(res.scrutini || []); })
+  apiSWR('getScrutini', {}, function(res) { loaderDash(false); if (res.error) return alert('Errore: ' + res.error); renderScrutini(res.scrutini || []); })
     .catch(function(err) { loaderDash(false); alert('Errore caricamento scrutini: ' + err.message); });
 }
 function renderScrutini(lista) {
@@ -1447,7 +1887,7 @@ function renderScrutini(lista) {
     html += '<h5 class="mt-3 mb-2">' + escapeHtml(periodo) + '</h5><div class="list-group mb-3">';
     perPeriodo[periodo].forEach(function(s) {
       html += '<div class="list-group-item d-flex justify-content-between align-items-center flex-wrap gap-2' + (s.passato ? ' cdc-passato' : '') + '">';
-      html += '<div><strong>Classe ' + escapeHtml(s.classe) + '</strong><br><small class="small-muted">' + escapeHtml(s.dataIT) + ' · ' + escapeHtml(s.oraInizio) + '-' + escapeHtml(s.oraFine) + ' (' + s.durataMin + ' min)</small></div>';
+      html += '<div><strong>Classe ' + escapeHtml(s.classe) + '</strong><br><small class="small-muted">' + escapeHtml(s.dataIT) + ' · ' + escapeHtml(s.oraInizio) + '-' + escapeHtml(s.oraFine) + ' (' + escapeHtml(s.durataMin) + ' min)</small></div>';
       html += '<span class="badge ' + (s.passato ? 'bg-secondary' : 'bg-primary') + '">' + (s.passato ? 'Concluso' : 'Da svolgere') + '</span>';
       html += '</div>';
     });
@@ -1466,8 +1906,7 @@ let sortLibroField = 'titolo', sortLibroAsc = true;
 function caricaBiblioteca() {
   document.getElementById('lib-loader').style.display = 'block';
   document.getElementById('lib-book-list').innerHTML = '';
-  apiCall('getBooks', {})
-    .then(function(res) {
+  apiSWR('getBooks', {}, function(res) {
       document.getElementById('lib-loader').style.display = 'none';
       if (!res.success) { document.getElementById('lib-book-list').innerHTML = '<div class="alert alert-danger">Errore: ' + escapeHtml(res.message || 'Impossibile caricare i libri') + '</div>'; return; }
       libriGlobali = (res.books || []).map(function(libro) {
@@ -1482,7 +1921,7 @@ function renderListaLibri(lista) {
   const container = document.getElementById('lib-book-list');
   if (!lista || lista.length === 0) { container.innerHTML = '<div class="alert alert-light text-center">Nessun libro trovato.</div>'; return; }
   container.innerHTML = lista.map(function(libro) {
-    return '<a href="#" class="list-group-item list-group-item-action d-flex flex-wrap justify-content-between align-items-center" onclick="mostraDettagliLibro(' + libro.id + ');return false;">' +
+    return '<a href="#" class="list-group-item list-group-item-action d-flex flex-wrap justify-content-between align-items-center" onclick="mostraDettagliLibro(' + Number(libro.id) + ');return false;">' +
       '<div><strong>' + escapeHtml(libro.titolo || 'Senza Titolo') + '</strong><br><small class="text-muted">' + escapeHtml(libro.autore_completo) + '</small></div>' +
       '<span class="badge bg-secondary rounded-pill">' + escapeHtml(libro.armadio || '?') + '</span></a>';
   }).join('');
@@ -1536,7 +1975,7 @@ function confermaPrenotazione() {
   const originalText = btn.innerHTML;
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> Invio...';
-  apiCall('processBooking', { nomeCognome: nome, titoloLibro: libroCorrente.titolo, autoreLibro: libroCorrente.autore_completo, armadioLibro: libroCorrente.armadio, tipoUtente: ruolo, classe: classe, })
+  apiCall('processBooking', { nomeCognome: nome, titoloLibro: libroCorrente.titolo, autoreLibro: libroCorrente.autore_completo, armadioLibro: libroCorrente.armadio, tipoUtente: ruolo, classe: classe, emailRichiedente: stateUser ? stateUser.email : '' })
     .then(function(res) {
       btn.disabled = false; btn.innerHTML = originalText;
       if (res.success) {
@@ -1565,16 +2004,13 @@ function evacInit() {
   var sel = document.getElementById("evac-classe");
   var ldr = document.getElementById("evac-classe-loader");
   ldr.classList.remove("hide"); sel.disabled = true;
-  // Si scarica solo l'elenco delle classi (nessun nome): gli alunni di una
-  // classe si caricano quando la si sceglie.
-  apiCall("getElencoClassi", {})
+  apiCall("getClassiAlunni", {})
     .then(function(res) {
       ldr.classList.add("hide"); sel.disabled = false;
       if (!res || !res.success) { evacReady = false; alert("Errore caricamento classi: " + (res ? res.message : "?")); return; }
       (res.classi || []).forEach(function(c) {
-        EVAC_DB[c.codice] = { label: c.label, students: null };
         var opt = document.createElement("option"); opt.value = c.codice;
-        var lbl = String(c.label).split(" ");
+        var lbl = String(c.label || "").split(" ");
         opt.textContent = c.codice + " - " + (lbl.length > 1 ? lbl.slice(1).join(" ") : c.label);
         sel.appendChild(opt);
       });
@@ -1587,20 +2023,20 @@ function evacCaricaStudenti() {
   var lst = document.getElementById("evac-student-list");
   evacStati = {};
   if (!cls) { card.style.display = "none"; lst.innerHTML = ""; return; }
-  if (EVAC_DB[cls] && EVAC_DB[cls].students) { evacRenderStudenti(cls); return; }
   var ldr = document.getElementById("evac-classe-loader");
-  ldr.classList.remove("hide");
-  apiCall("getStudentiClasse", { classe: cls })
+  var sel = document.getElementById("evac-classe");
+  ldr.classList.remove("hide"); sel.disabled = true;
+  // I nomi degli alunni si scaricano solo per la classe scelta (non l'intero elenco della scuola)
+  apiCall("getAlunniClasse", { classe: cls })
     .then(function(res) {
-      ldr.classList.add("hide");
-      if (document.getElementById("evac-classe").value !== cls) return; // nel frattempo ha cambiato classe
-      if (!res || !res.success) { alert("Errore caricamento alunni: " + (res ? res.message : "?")); document.getElementById("evac-classe").value = ""; card.style.display = "none"; return; }
-      EVAC_DB[cls].students = res.students || [];
-      evacRenderStudenti(cls);
+      ldr.classList.add("hide"); sel.disabled = false;
+      if (!res || !res.success) { alert("Errore: " + (res ? res.message : "Riprova.")); return; }
+      EVAC_DB[cls] = { label: res.label, students: res.studenti || [] };
+      evacMostraStudenti(cls);
     })
-    .catch(function(err) { ldr.classList.add("hide"); alert("Errore connessione: " + err.message); });
+    .catch(function(err) { ldr.classList.add("hide"); sel.disabled = false; alert("Errore di connessione: " + err.message); });
 }
-function evacRenderStudenti(cls) {
+function evacMostraStudenti(cls) {
   var card = document.getElementById("evac-studenti-card");
   var lst = document.getElementById("evac-student-list");
   evacStati = {};
@@ -1631,7 +2067,7 @@ function evacT(i, s) {
 }
 function evacStat() {
   var cls = document.getElementById("evac-classe").value;
-  if (!cls || !EVAC_DB[cls] || !EVAC_DB[cls].students) return;
+  if (!cls || !EVAC_DB[cls]) return;
   var tot = EVAC_DB[cls].students.length;
   var v = Object.values(evacStati);
   var nA = v.filter(function(x){return x==="A";}).length;
@@ -1655,7 +2091,6 @@ function evacInviaReport() {
   if (!cls) { alert("Seleziona la classe."); return; }
   if (!docPres) { alert("Inserisci almeno un docente."); return; }
   if (!evacPDR) { alert("Seleziona il punto di raccolta."); return; }
-  if (!EVAC_DB[cls] || !EVAC_DB[cls].students) { alert("Elenco alunni non ancora caricato."); return; }
   var stu = EVAC_DB[cls].students;
   var evacuati = [], feriti = [], dispersi = [];
   stu.forEach(function(s, i) {
@@ -1682,13 +2117,12 @@ function evacInviaReport() {
   apiCall("reportEvacuazione", { classe: cls, classeLabel: clsLabel, oraEvacuazione: ora, puntoRaccolta: evacPDR, studentiEvacuati: evacuati, studentiFeriti: feriti, studentiDispersi: dispersi, nAssenti: nA, docentiPresenti: docPres, docentiDispersi: docDisp, docentiFeriti: docFer, testoCompleto: txt })
     .then(function(res) {
       submitBtn.disabled = false; document.getElementById("evac-loader").classList.add("hide");
-      if (res && res.success) { alert("Report inviato a daniele.brancati@itisriva.edu.it"); evacReset(); }
+      if (res && res.success) { alert("Report inviato."); evacReset(); }
       else { alert("Errore: " + (res ? res.message : "Riprova.")); }
     })
     .catch(function(err) { submitBtn.disabled = false; document.getElementById("evac-loader").classList.add("hide"); alert("Errore di connessione: " + err.message); });
 }
 function evacReset() {
-  Object.keys(EVAC_DB).forEach(function(k) { EVAC_DB[k].students = null; });
   document.getElementById("evac-classe").value = "";
   document.getElementById("evac-studenti-card").style.display = "none";
   document.getElementById("evac-student-list").innerHTML = "";
@@ -1794,7 +2228,9 @@ function esportaCsvCrediti() {
   });
   const csv = righe.map(function(r) {
     return r.map(function(v) {
-      const s = String(v === null || v === undefined ? '' : v).replace(/"/g, '""');
+      let s = String(v === null || v === undefined ? '' : v);
+      if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?$/.test(s)) s = "'" + s;   // niente formule eseguite da Excel
+      s = s.replace(/"/g, '""');
       return '"' + s + '"';
     }).join(';');
   }).join('\r\n');
@@ -1827,12 +2263,25 @@ document.addEventListener('DOMContentLoaded', function() {
       if (c) c.textContent = String(motTxt.value.length);
     });
   }
+  if (sessionToken && !_isAppInstalled()) {
+    let ult = 0; try { ult = parseInt(localStorage.getItem('rivapp_last') || '0', 10) || 0; } catch (e) {}
+    if (Date.now() - ult > IDLE_MAX_MS) {
+      logout();   // da browser, dopo 10 minuti di inattività si riparte dal login
+      showError('login-err', 'Per sicurezza la sessione è scaduta. Accedi di nuovo.');
+    }
+  }
   if (sessionToken) {
-    const savedUser = localStorage.getItem('cdc_user');
+    const dc = swrGet('getDashboard', {});
+    if (dc && dc.user) {
+      // Apertura immediata con i dati salvati; il server conferma/aggiorna subito dopo
+      stateUser = dc.user;
+      mostraDashboard();
+      return;
+    }
     apiCall('checkSession', {})
       .then(function(res) {
-        if (res && res.success) {
-          stateUser = savedUser ? JSON.parse(savedUser) : { email: res.email, displayName: res.email };
+        if (res && res.success && res.user) {
+          stateUser = res.user;
           mostraDashboard();
         }
       })
@@ -1856,7 +2305,7 @@ window.addEventListener('beforeinstallprompt', function(e) {
   e.preventDefault();
   deferredInstallPrompt = e;
   // Se già installata o l'utente ha chiuso il banner negli ultimi 7 giorni, non lo mostro
-  const dismissedAt = parseInt(localStorage.getItem('rivapp_install_dismissed') || '0', 10);
+  const dismissedAt = parseInt((function(){ try { return localStorage.getItem('rivapp_install_dismissed'); } catch (e) { return null; } })() || '0', 10);
   const giorniDaChiusura = (Date.now() - dismissedAt) / (1000 * 60 * 60 * 24);
   if (_isAppInstalled() || giorniDaChiusura < 7) return;
   const banner = document.getElementById('install-banner');
