@@ -18,7 +18,7 @@ try {
   messaging = firebase.messaging();
 } catch (e) { /* notifiche non disponibili, il resto dell'app funziona */ }
 
-const CACHE = 'rivapp-v6';
+const CACHE = 'rivapp-v7';
 const SHELL = ['./', './index.html', './manifest.json', './icon-512.png'];
 
 self.addEventListener('install', function (e) {
@@ -65,7 +65,7 @@ function _mostra(d) {
     body: testo,
     icon: 'icon-512.png',
     badge: 'icon-512.png',
-    tag: emergenza ? 'rivapp-emergenza' : 'rivapp-' + String(d.tipo || 'info'),
+    tag: emergenza ? 'rivapp-emergenza' : 'rivapp-' + String(d.tipo || 'info') + (d.classe ? '-' + String(d.classe) : ''),
     renotify: true,
     data: { tipo: String(d.tipo || '') }
   };
