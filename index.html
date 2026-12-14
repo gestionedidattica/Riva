@@ -305,6 +305,9 @@
     <a class="nav-link hide" id="tab-crediti" href="#" onclick="switchTab('crediti');return false;" role="tab">
       <span class="nav-emoji">🎓</span> Crediti
     </a>
+    <a class="nav-link hide" id="tab-tabellone" href="#" onclick="switchTab('tabellone');return false;" role="tab">
+      <span class="nav-emoji">📺</span> Tabellone
+    </a>
   </nav>
 
   <!-- ── I MIEI CDC ── -->
@@ -413,6 +416,41 @@
     <h4>📊 I miei Scrutini</h4>
     <p class="small-muted">Scrutini delle classi in cui insegni. Sola consultazione.</p>
     <div id="scrutini-container"></div>
+  </div>
+
+  <!-- ── TABELLONE SCRUTINI ── -->
+  <div id="pane-tabellone" class="hide">
+    <style>
+      .tab-col{background:#fff;border:1px solid #dee2e6;border-radius:12px;padding:.8rem}
+      .tab-col h6{text-transform:uppercase;letter-spacing:.05em;font-weight:700;padding-bottom:.4rem;margin-bottom:.6rem;border-bottom:2px solid}
+      .tab-col.tc-corso h6{color:#f59e0b;border-color:#f59e0b}
+      .tab-col.tc-concluso h6{color:#198754;border-color:#198754}
+      .tab-col.tc-attesa h6{color:#6c757d;border-color:#adb5bd}
+      .tab-item{border-left:5px solid #adb5bd;background:#f8f9fa;border-radius:8px;padding:.5rem .7rem;margin-bottom:.5rem}
+      .tc-corso .tab-item{border-left-color:#f59e0b;background:#fff8e6}
+      .tc-concluso .tab-item{border-left-color:#198754;opacity:.8}
+      .tab-item .tab-cl{font-size:1.15rem;font-weight:700}
+      .tab-item.tab-mia{box-shadow:0 0 0 2px #0d6efd inset}
+      #tab-clock{font-size:1.4rem;font-weight:700;color:#0d6efd}
+    </style>
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+      <div>
+        <h4 class="mb-0">📺 Tabellone scrutini</h4>
+        <div class="small-muted" id="tab-data"></div>
+      </div>
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <span id="tab-clock"></span>
+        <button class="btn btn-sm btn-outline-secondary" id="tab-audio-btn" onclick="tabAttivaAudio()">🔊 Attiva audio</button>
+        <button class="btn btn-sm btn-success hide" id="tab-toggle-btn" onclick="tabToggle()">Attiva tabellone</button>
+      </div>
+    </div>
+    <div id="tab-spento" class="alert alert-light text-center hide">Il tabellone non è attivo.</div>
+    <div id="tab-vuoto" class="alert alert-light text-center hide">Oggi non ci sono scrutini in calendario.</div>
+    <div class="row g-3" id="tab-board">
+      <div class="col-12 col-md-4"><div class="tab-col tc-corso"><h6>▶ In corso</h6><div id="tab-col-in_corso"></div></div></div>
+      <div class="col-12 col-md-4"><div class="tab-col tc-attesa"><h6>⏳ In attesa</h6><div id="tab-col-attesa"></div></div></div>
+      <div class="col-12 col-md-4"><div class="tab-col tc-concluso"><h6>✔ Conclusi</h6><div id="tab-col-concluso"></div></div></div>
+    </div>
   </div>
 
   <!-- ── BIBLIOTECA ── -->
@@ -1170,6 +1208,7 @@ function applicaDashboard(res, giaMostrato) {
       isSegreteria = !!res.isSegreteria;
       if (res.puoEmergenza === true) show('btn-emergenza'); else hide('btn-emergenza');
       _aggiornaBtnVista(res);
+      tabAvvia();
 
       // Tab sempre visibili a tutti
       document.getElementById('tab-biblioteca').classList.remove('hide');
@@ -1214,7 +1253,7 @@ function caricaDashboard() {
 }
 
 function switchTab(t) {
-  ['cdc','coord','segr','calendario','orario','scrutini','biblioteca','evac','crediti'].forEach(function(x) {
+  ['cdc','coord','segr','calendario','orario','scrutini','biblioteca','evac','crediti','tabellone'].forEach(function(x) {
     document.getElementById('pane-' + x).classList.add('hide');
     const tab = document.getElementById('tab-' + x);
     if (tab) tab.classList.remove('active');
@@ -1228,6 +1267,7 @@ function switchTab(t) {
   if (t === 'scrutini') caricaScrutini();
   if (t === 'biblioteca') caricaBiblioteca();
   if (t === 'crediti') caricaCrediti();
+  if (t === 'tabellone') { tabPoll(); tabRender(); }
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -1467,6 +1507,154 @@ function filtraSegr() {
     const tot = segrData.length, sotto = segrData.filter(function(d){return d.sotto;}).length, noLogin = segrData.filter(function(d){return !d.haAccount;}).length;
     ricap.innerHTML = '<span class="badge bg-light text-dark">Totale docenti: ' + tot + '</span> <span class="badge bg-danger">Sotto soglia: ' + sotto + '</span> <span class="badge bg-secondary">Senza login: ' + noLogin + '</span> ' + (f ? '<span class="badge bg-info text-dark">Visualizzati: ' + rows.length + '</span>' : '');
   }
+}
+
+
+// ═══════════════════════════════════════════════════════════════
+// TABELLONE SCRUTINI
+// ═══════════════════════════════════════════════════════════════
+let tabState = { dati: null, timer: null, tick: 0, statiPrec: null, audioCtx: null, audioOn: false, visto: false, polling: false };
+
+function tabAvvia() {
+  if (tabState.timer) return;
+  tabPoll();
+  tabState.timer = setInterval(function() {
+    tabState.tick++;
+    const visibile = !document.getElementById('pane-tabellone').classList.contains('hide');
+    const attivo = tabState.dati && tabState.dati.attivo;
+    // tabellone aperto: ogni 5 s; tabellone attivo ma non aperto: ogni 30 s; spento: ogni 60 s
+    const ogni = visibile ? 1 : (attivo ? 6 : 12);
+    if (tabState.tick % ogni === 0) tabPoll();
+    if (visibile) tabOrologio();
+  }, 5000);
+  setInterval(function() { if (!document.getElementById('pane-tabellone').classList.contains('hide')) tabOrologio(); }, 1000);
+  document.addEventListener('click', tabSblocca, { once: false });
+}
+
+function tabPoll() {
+  if (!sessionToken) { tabState.dati = null; tabState.statiPrec = null; tabState.visto = false; const t = document.getElementById('tab-tabellone'); if (t) t.classList.add('hide'); return; }
+  if (tabState.polling || document.hidden) return;
+  tabState.polling = true;
+  apiCall('getTabellone', {})
+    .then(function(res) { tabState.polling = false; if (res && res.success) tabApplica(res); })
+    .catch(function() { tabState.polling = false; });
+}
+
+function tabApplica(res) {
+  const prima = tabState.dati;
+  tabState.dati = res;
+  const tab = document.getElementById('tab-tabellone');
+  if (res.attivo || res.puoGestire) tab.classList.remove('hide'); else tab.classList.add('hide');
+  // appena il tabellone viene acceso lo porto davanti (una sola volta per accensione)
+  if (res.attivo && !tabState.visto) {
+    tabState.visto = true;
+    if (!prima || !prima.attivo) { if (prima !== null || !res.puoGestire) switchTab('tabellone'); }
+  }
+  if (!res.attivo) {
+    tabState.visto = false;
+    if (!document.getElementById('pane-tabellone').classList.contains('hide') && !res.puoGestire) switchTab(isSegreteria ? 'segr' : 'cdc');
+  }
+  // suono: una classe appena passata a "concluso"
+  if (res.classi) {
+    const att = {};
+    res.classi.forEach(function(c) { att[c.id] = c.stato; });
+    if (tabState.statiPrec) {
+      const nuovi = res.classi.filter(function(c) { return c.stato === 'concluso' && tabState.statiPrec[c.id] && tabState.statiPrec[c.id] !== 'concluso'; });
+      if (nuovi.length) tabBeep();
+    }
+    tabState.statiPrec = att;
+  } else { tabState.statiPrec = null; }
+  if (!document.getElementById('pane-tabellone').classList.contains('hide')) tabRender();
+}
+
+function tabOrologio() {
+  const el = document.getElementById('tab-clock');
+  if (el) el.textContent = new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+function tabRender() {
+  const d = tabState.dati;
+  tabOrologio();
+  if (!d) return;
+  const btn = document.getElementById('tab-toggle-btn');
+  if (d.puoGestire) {
+    btn.classList.remove('hide');
+    btn.textContent = d.attivo ? 'Disattiva tabellone' : 'Attiva tabellone';
+    btn.className = 'btn btn-sm ' + (d.attivo ? 'btn-danger' : 'btn-success');
+  } else { btn.classList.add('hide'); }
+  document.getElementById('tab-data').textContent = d.dataIT ? ('ITIS G. Riva – ' + d.dataIT) : '';
+  const board = document.getElementById('tab-board');
+  const spento = document.getElementById('tab-spento');
+  const vuoto = document.getElementById('tab-vuoto');
+  spento.classList.add('hide'); vuoto.classList.add('hide');
+  if (!d.attivo && !d.puoGestire) { board.classList.add('hide'); spento.classList.remove('hide'); return; }
+  const classi = d.classi || [];
+  if (!d.attivo) { spento.classList.remove('hide'); }
+  if (!classi.length) { board.classList.add('hide'); if (d.attivo) vuoto.classList.remove('hide'); return; }
+  board.classList.remove('hide');
+  ['in_corso', 'attesa', 'concluso'].forEach(function(st) {
+    const el = document.getElementById('tab-col-' + st);
+    const lista = classi.filter(function(c) { return c.stato === st; });
+    if (st === 'concluso') lista.reverse();
+    if (!lista.length) { el.innerHTML = '<div class="small-muted fst-italic py-2">—</div>'; return; }
+    el.innerHTML = lista.map(function(c) {
+      let azioni = '';
+      if (d.puoGestire) {
+        if (c.stato === 'attesa') azioni = '<button class="btn btn-sm btn-warning" onclick="tabSetStato(\'' + escapeHtml(c.id) + '\',\'in_corso\')">Avvia</button>';
+        else if (c.stato === 'in_corso') azioni = '<button class="btn btn-sm btn-success" onclick="tabSetStato(\'' + escapeHtml(c.id) + '\',\'concluso\')">Concludi</button> <button class="btn btn-sm btn-outline-secondary" onclick="tabSetStato(\'' + escapeHtml(c.id) + '\',\'attesa\')">↩</button>';
+        else azioni = '<button class="btn btn-sm btn-outline-secondary" onclick="tabSetStato(\'' + escapeHtml(c.id) + '\',\'in_corso\')">Riapri</button>';
+      }
+      return '<div class="tab-item d-flex justify-content-between align-items-center gap-2' + (c.mia ? ' tab-mia' : '') + '">' +
+        '<div><span class="tab-cl">' + escapeHtml(c.classe) + '</span>' + (c.mia ? ' <span class="badge bg-primary">la tua classe</span>' : '') +
+        '<br><small class="small-muted">' + escapeHtml(c.oraInizio) + '–' + escapeHtml(c.oraFine) + '</small></div>' +
+        '<div>' + azioni + '</div></div>';
+    }).join('');
+  });
+}
+
+function tabToggle() {
+  const d = tabState.dati;
+  if (!d || !d.puoGestire) return;
+  const nuovo = !d.attivo;
+  if (!nuovo && !confirm('Disattivare il tabellone? Sparirà dall\'app di tutti i docenti.')) return;
+  const btn = document.getElementById('tab-toggle-btn');
+  btn.disabled = true;
+  apiCall('setTabelloneAttivo', { attivo: nuovo })
+    .then(function(res) { btn.disabled = false; if (!res || !res.success) { alert((res && res.message) || 'Operazione non riuscita.'); return; } tabState.visto = nuovo; tabApplica(res); })
+    .catch(function(err) { btn.disabled = false; alert(err.message); });
+}
+
+function tabSetStato(id, stato) {
+  apiCall('setStatoTabellone', { id: id, stato: stato })
+    .then(function(res) { if (!res || !res.success) { alert((res && res.message) || 'Operazione non riuscita.'); return; } tabApplica(res); })
+    .catch(function(err) { alert(err.message); });
+}
+
+function tabSblocca() {
+  if (tabState.audioCtx) return;
+  try { tabState.audioCtx = new (window.AudioContext || window.webkitAudioContext)(); if (tabState.audioCtx.state === 'suspended') tabState.audioCtx.resume(); tabState.audioOn = true; tabAudioBtn(); } catch (e) {}
+}
+function tabAttivaAudio() { tabSblocca(); tabBeep(); }
+function tabAudioBtn() {
+  const b = document.getElementById('tab-audio-btn');
+  if (!b) return;
+  b.textContent = tabState.audioOn ? '🔊 Audio attivo' : '🔊 Attiva audio';
+  b.disabled = !!tabState.audioOn;
+}
+function tabBeep() {
+  const ctx = tabState.audioCtx;
+  if (!ctx || !tabState.audioOn) return;
+  try {
+    if (ctx.state === 'suspended') ctx.resume();
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.connect(g); g.connect(ctx.destination);
+    o.type = 'sine';
+    o.frequency.setValueAtTime(880, ctx.currentTime);
+    o.frequency.setValueAtTime(1180, ctx.currentTime + 0.12);
+    g.gain.setValueAtTime(0.25, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
+    o.start(); o.stop(ctx.currentTime + 0.5);
+  } catch (e) {}
 }
 
 // ═══════════════════════════════════════════════════════════════
