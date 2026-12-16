@@ -45,8 +45,18 @@
     .cal-cell-header { text-align:center; font-weight:600; font-size:.85rem; background:#e9ecef; padding:6px 2px; border-radius:4px; }
     .cal-day-num { font-weight:700; font-size:.9rem; margin-bottom:2px; }
     .cal-attivita-badge { display:block; font-size:.7rem; padding:2px 4px; margin:1px 0; border-radius:3px; cursor:pointer;
-      background:#e7f1ff; color:#0d4a8c; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    .cal-attivita-badge:hover { background:#cce0ff; }
+      background:#0d6efd; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .cal-attivita-badge:hover { filter:brightness(.9); }
+    .cal-add { float:right; font-weight:700; color:#6c757d; cursor:pointer; padding:0 5px; border-radius:4px; line-height:1.2; }
+    .cal-add:hover { background:#e9ecef; color:#0d6efd; }
+    .cal-legenda { font-size:.8rem; color:#495057; display:flex; flex-wrap:wrap; gap:12px; margin-bottom:8px; }
+    .cal-legenda i { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:4px; vertical-align:-1px; }
+    .ap-sw { width:30px; height:30px; border-radius:50%; border:3px solid #fff; box-shadow:0 0 0 1px #adb5bd; cursor:pointer; padding:0; }
+    .ap-sw.sel { box-shadow:0 0 0 3px #212529; }
+    .ap-chip { display:inline-flex; align-items:center; gap:4px; background:#e7f1ff; color:#0d4a8c; border-radius:14px; padding:2px 8px; margin:2px; font-size:.8rem; }
+    .ap-chip b { cursor:pointer; }
+    .ap-doc { display:flex; align-items:center; gap:8px; padding:3px 8px; cursor:pointer; border-radius:4px; font-size:.9rem; }
+    .ap-doc:hover { background:#f1f3f5; }
     .cal-nav { display:flex; align-items:center; justify-content:center; gap:12px; margin-bottom:16px; }
     .cal-nav button { min-width:40px; }
     .cal-nav h5 { margin:0; min-width:160px; text-align:center; }
@@ -215,7 +225,6 @@
       <div class="navbar-actions">
         <button id="btn-vista" class="btn btn-outline-dark btn-sm hide" onclick="cambiaVista()"></button>
         <button id="btn-emergenza" class="btn btn-danger btn-sm fw-bold hide" onclick="apriEmergenza()">🚨 Invia messaggio emergenza</button>
-        <button id="btn-push" class="btn btn-outline-primary btn-sm hide" onclick="attivaPush(true)">🔔 Attiva notifiche</button>
         <button class="btn btn-outline-secondary btn-sm" onclick="apriCambioPwd()">🔑 Password</button>
         <button class="btn btn-outline-danger btn-sm" onclick="logout()">Esci</button>
       </div>
@@ -367,7 +376,15 @@
   <div id="pane-calendario" class="hide">
     <div class="d-flex justify-content-between align-items-center mb-3">
       <h4 class="mb-0">📅 Calendario Attività</h4>
-      <button class="btn btn-sm btn-outline-primary" onclick="toggleVistaElenco()" id="btn-toggle-vista">📋 Elenco attività</button>
+      <div class="d-flex gap-2">
+        <button class="btn btn-sm btn-primary" id="btn-nuova-att" onclick="apriAttPers(null)">➕ Nuova attività</button>
+        <button class="btn btn-sm btn-outline-primary" onclick="toggleVistaElenco()" id="btn-toggle-vista">📋 Elenco attività</button>
+      </div>
+    </div>
+    <div class="cal-legenda" id="cal-legenda">
+      <span><i style="background:#0d6efd"></i>Attività di istituto</span>
+      <span><i style="background:#2e7d32"></i>Le mie attività</span>
+      <span>👥 Attività a cui sono invitato</span>
     </div>
     <div id="vista-calendario">
       <div class="cal-nav">
@@ -655,6 +672,48 @@
   </div>
 </div>
 
+<div class="modal fade" id="modalAttPers" tabindex="-1">
+  <div class="modal-dialog modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="ap-titolo-modale">Nuova attività</h5>
+        <button class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div id="ap-info" class="small-muted mb-2 hide"></div>
+        <input id="ap-titolo" class="form-control mb-2" maxlength="120" placeholder="Titolo dell'attività">
+        <div class="row g-2 mb-2">
+          <div class="col-7"><label class="form-label small mb-0">Data</label><input id="ap-data" type="date" class="form-control"></div>
+          <div class="col-5"><label class="form-label small mb-0">Ora (facoltativa)</label><input id="ap-ora" type="time" class="form-control"></div>
+        </div>
+        <textarea id="ap-note" class="form-control mb-2" rows="2" maxlength="500" placeholder="Note (facoltative)"></textarea>
+        <label class="form-label small mb-1">Colore</label>
+        <div id="ap-colori" class="d-flex flex-wrap gap-2 mb-3"></div>
+        <label class="form-label small mb-1">Invita altri docenti</label>
+        <div id="ap-selezionati" class="mb-1"></div>
+        <input id="ap-cerca" class="form-control form-control-sm mb-1" placeholder="Cerca un docente della rubrica…" oninput="apRenderLista()">
+        <div id="ap-lista" style="max-height:150px;overflow:auto;border:1px solid #dee2e6;border-radius:6px;" class="mb-3"></div>
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="checkbox" id="ap-segr">
+          <label class="form-check-label" for="ap-segr">Condividi con la segreteria</label>
+        </div>
+        <label class="form-label small mb-0">Promemoria</label>
+        <select id="ap-prom" class="form-select form-select-sm mb-2">
+          <option value="">Nessun promemoria</option>
+          <option value="1h">1 ora prima (serve l'orario)</option>
+          <option value="1g">Il giorno prima, alle 8:00</option>
+        </select>
+        <div id="ap-err" class="alert alert-danger py-2 small hide"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-danger me-auto hide" id="ap-btn-elimina" onclick="apElimina()">🗑 Elimina</button>
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Chiudi</button>
+        <button class="btn btn-primary" id="ap-btn-salva" onclick="apSalva()">Salva</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="modal fade" id="modalAttivita" tabindex="-1">
   <div class="modal-dialog modal-lg">
     <div class="modal-content">
@@ -867,7 +926,7 @@ function logout() {
   sessionToken = null; stateUser = null; stateDashboard = null;
   try { localStorage.removeItem('cdc_token'); localStorage.removeItem('cdc_user'); localStorage.removeItem('rivapp_fcm'); localStorage.removeItem('rivapp_fcm_ts'); } catch (e) {}
   swrClear();
-  hide('btn-emergenza'); hide('btn-push'); hide('btn-vista');
+  hide('btn-emergenza'); hide('btn-vista');
   document.getElementById('login-pwd').value = '';
   hide('view-dashboard'); hide('navbar');
   show('view-login');
@@ -997,21 +1056,26 @@ function _pushMotivi() {
   return m;
 }
 function _pushErrore(err, daClick) {
-  const b = document.getElementById('btn-push');
-  if (b) { b.classList.remove('hide'); b.textContent = '🔔 Riprova ad attivare le notifiche'; }
   console.log('Notifiche non attivate:', err && (err.code || err.message));
-  if (daClick) alert('Impossibile attivare le notifiche: ' + ((err && (err.code ? err.code + ' - ' : '') + (err.message || '')) || 'errore sconosciuto'));
 }
 
+var _pushTapArmato = false, _pushRichiestaInCorso = false;
+// Il permesso notifiche viene chiesto in automatico: subito dove il browser lo consente,
+// altrimenti al primo tocco (su iPhone/iPad Apple lo richiede).
 function initPushNotifications() {
-  const b = document.getElementById('btn-push');
-  if (!_push_supportato()) {
-    if (b) { b.classList.remove('hide'); b.textContent = '🔕 Notifiche non disponibili'; }   // si tocca per vedere il motivo
-    return;
+  if (!_push_supportato()) return;
+  if (Notification.permission === 'granted') { attivaPush(false); return; }
+  if (Notification.permission !== 'default') return;
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (!ios) attivaPush(false);
+  if (!_pushTapArmato) {
+    _pushTapArmato = true;
+    const f = function() {
+      document.removeEventListener('pointerdown', f, true);
+      if (Notification.permission === 'default' && !_pushRichiestaInCorso) attivaPush(false);
+    };
+    document.addEventListener('pointerdown', f, true);
   }
-  if (Notification.permission === 'granted') { attivaPush(false); }
-  else if (Notification.permission === 'default') { if (b) b.classList.remove('hide'); }
-  else { if (b) { b.classList.remove('hide'); b.textContent = '🔕 Notifiche bloccate'; } }
 }
 
 // Su iPhone/iPad il permesso si può chiedere solo dopo un tocco dell'utente: per questo c'è il pulsante.
@@ -1033,18 +1097,19 @@ function attivaPush(daClick) {
       _fcmInitDone = true;
     }
     navigator.serviceWorker.ready.then(function(registration) {
+      _pushRichiestaInCorso = true;
       return Notification.requestPermission().then(function(perm) {
-        if (perm !== 'granted') { if (daClick) alert(perm === 'denied' ? 'Hai negato le notifiche: riattivale dalle impostazioni del telefono o del browser per RivApp.' : 'Permesso notifiche non concesso.'); initPushNotifications(); return; }
+        _pushRichiestaInCorso = false;
+        if (perm !== 'granted') return;
         return messaging.getToken({ vapidKey: FCM_VAPID_KEY, serviceWorkerRegistration: registration }).then(function(tok) {
           if (!tok) { _pushErrore({ message: 'nessun codice dispositivo ricevuto da Firebase' }, daClick); return; }
           // Già registrato da questo dispositivo di recente: salto la chiamata al server (ripeto ogni 7 giorni)
           let prev = null, ts = 0;
           try { prev = localStorage.getItem('rivapp_fcm'); ts = parseInt(localStorage.getItem('rivapp_fcm_ts') || '0', 10) || 0; } catch (e) {}
-          if (!daClick && prev === tok && ts && (Date.now() - ts) < 7 * 24 * 3600 * 1000) { hide('btn-push'); return; }
+          if (!daClick && prev === tok && ts && (Date.now() - ts) < 7 * 24 * 3600 * 1000) return;
           return apiCall('registraFcmToken', { token: tok }).then(function(r) {
             if (r && r.success) {
               try { localStorage.setItem('rivapp_fcm', tok); localStorage.setItem('rivapp_fcm_ts', String(Date.now())); } catch (e) {}
-              hide('btn-push');
               if (daClick) _miniToast('Notifiche attivate su questo dispositivo.');
             } else { _pushErrore({ message: (r && r.message) || 'registrazione rifiutata dal server' }, daClick); }
           });
@@ -1206,6 +1271,7 @@ function applicaDashboard(res, giaMostrato) {
       if (res.error) return alert('Errore: ' + res.error);
       stateDashboard = res;
       isSegreteria = !!res.isSegreteria;
+      document.getElementById('btn-nuova-att').classList.toggle('hide', isSegreteria);
       if (res.puoEmergenza === true) show('btn-emergenza'); else hide('btn-emergenza');
       _aggiornaBtnVista(res);
       tabAvvia();
@@ -1672,8 +1738,17 @@ if (oggiInit.getFullYear() < 2025 || (oggiInit.getFullYear() === 2025 && oggiIni
 
 function caricaCalendarioAttivita() {
   loaderDash(true);
-  apiSWR('getCalendarioAttivita', { mese: calState.meseCorrente, anno: calState.annoCorrente }, function(res) { loaderDash(false); calState.datiMese = res; calState.mesiDisponibili = res.mesiDisponibili || []; renderCalendario(); })
+  apiSWR('getCalendarioAttivita', { mese: calState.meseCorrente, anno: calState.annoCorrente }, function(res) { loaderDash(false); calState.datiMese = res; calState.mesiDisponibili = res.mesiDisponibili || []; renderCalendario(); caricaAttivitaPers(); })
     .catch(function(err) { loaderDash(false); alert('Errore caricamento calendario: ' + err.message); });
+}
+function caricaAttivitaPers() {
+  return apiCall('getAttivitaPersonali', { mese: calState.meseCorrente, anno: calState.annoCorrente }).then(function(res) {
+    if (res && res.success) {
+      calState.pers = res.attivita || [];
+      if (res.palette) AP_PALETTE = res.palette;
+      renderCalendario();
+    }
+  }).catch(function() {});
 }
 function cambiaMese(delta) {
   let m = calState.meseCorrente + delta, a = calState.annoCorrente;
@@ -1717,8 +1792,10 @@ function renderCalendario() {
     const cell = document.createElement('div');
     cell.className = 'cal-cell';
     if (dataISO === oggiISO) cell.classList.add('today');
-    let html = '<div class="cal-day-num">' + g + '</div>';
+    let html = '<div class="cal-day-num">' + (isSegreteria ? '' : '<span class="cal-add" title="Nuova attività in questo giorno">+</span>') + g + '</div>';
     cell.innerHTML = html;
+    const addBtn = cell.querySelector('.cal-add');
+    if (addBtn) addBtn.addEventListener('click', function(ev) { ev.stopPropagation(); apriAttPers(null, dataISO); });
     attivitaGiorno.forEach(function(att) {
       const bd = document.createElement('span');
       bd.className = 'cal-attivita-badge';
@@ -1727,9 +1804,22 @@ function renderCalendario() {
       bd.addEventListener('click', function(ev) { ev.stopPropagation(); apriDettaglioAttivita(att); });
       cell.appendChild(bd);
     });
-    if (attivitaGiorno.length > 0) {
+    const persGiorno = (calState.pers || []).filter(function(a) { return a.data === dataISO; });
+    persGiorno.forEach(function(a) {
+      const bd = document.createElement('span');
+      bd.className = 'cal-attivita-badge';
+      bd.style.background = a.colore;
+      const testo = (a.mia ? '' : '👥 ') + (a.ora ? a.ora + ' ' : '') + a.titolo;
+      bd.title = testo; bd.textContent = testo;
+      bd.addEventListener('click', function(ev) { ev.stopPropagation(); apriAttPers(a); });
+      cell.appendChild(bd);
+    });
+    if (attivitaGiorno.length > 0 || persGiorno.length > 0) {
       cell.style.cursor = 'pointer';
-      cell.onclick = function() { if (window.matchMedia('(max-width:575px)').matches) apriDettaglioAttivita(attivitaGiorno[0]); };
+      cell.onclick = function() {
+        if (!window.matchMedia('(max-width:575px)').matches) return;
+        if (attivitaGiorno.length > 0) apriDettaglioAttivita(attivitaGiorno[0]); else apriAttPers(persGiorno[0]);
+      };
     }
     grid.appendChild(cell);
   }
@@ -1783,6 +1873,111 @@ function renderElencoAttivita(lista) {
     div.onclick = function() { apriDettaglioAttivita(a.nome); };
     cont.appendChild(div);
   });
+}
+
+
+// ═══════════════════════════════════════════════════════════════
+// AGENDA PERSONALE (attività dei singoli docenti)
+// ═══════════════════════════════════════════════════════════════
+var AP_PALETTE = ["#2e7d32","#e65100","#6a1b9a","#c2185b","#00838f","#5d4037","#455a64","#b71c1c"];
+var apState = { id: null, invitati: {}, colore: null, docenti: null, readonly: false };
+
+function apCaricaDocenti(cb) {
+  if (apState.docenti) return cb();
+  apiCall('getDocentiRubrica', {}).then(function(r) { apState.docenti = (r && r.docenti) || []; cb(); })
+    .catch(function() { apState.docenti = []; cb(); });
+}
+function apriAttPers(att, dataISO) {
+  const ro = !!(att && !att.mia);
+  apState = { id: att ? att.id : null, invitati: {}, colore: att ? att.colore : AP_PALETTE[0], docenti: apState.docenti, readonly: ro };
+  if (att) att.invitati.forEach(function(i) { apState.invitati[i.email] = i.nome; });
+  document.getElementById('ap-titolo-modale').textContent = att ? (ro ? 'Attività' : 'Modifica attività') : 'Nuova attività';
+  document.getElementById('ap-titolo').value = att ? att.titolo : '';
+  document.getElementById('ap-data').value = att ? att.data : (dataISO || _formatDateISO(new Date()));
+  document.getElementById('ap-ora').value = att ? (att.ora || '') : '';
+  document.getElementById('ap-note').value = att ? (att.note || '') : '';
+  document.getElementById('ap-segr').checked = att ? !!att.segreteria : false;
+  document.getElementById('ap-prom').value = att ? (att.promemoria || '') : '';
+  document.getElementById('ap-cerca').value = '';
+  const info = document.getElementById('ap-info');
+  if (ro) { info.textContent = 'Organizzata da ' + att.creatoreNome + (att.segreteria ? ' · condivisa con la segreteria' : ''); info.classList.remove('hide'); }
+  else info.classList.add('hide');
+  hide('ap-err');
+  ['ap-titolo','ap-data','ap-ora','ap-note','ap-segr','ap-prom','ap-cerca'].forEach(function(id) { document.getElementById(id).disabled = ro; });
+  document.getElementById('ap-btn-salva').classList.toggle('hide', ro);
+  document.getElementById('ap-btn-elimina').classList.toggle('hide', !(att && att.mia));
+  apRenderColori(); apRenderSelezionati();
+  apCaricaDocenti(apRenderLista);
+  new bootstrap.Modal(document.getElementById('modalAttPers')).show();
+}
+function apRenderColori() {
+  const box = document.getElementById('ap-colori'); box.innerHTML = '';
+  AP_PALETTE.forEach(function(c) {
+    const b = document.createElement('button'); b.type = 'button';
+    b.className = 'ap-sw' + (c === apState.colore ? ' sel' : ''); b.style.background = c; b.disabled = apState.readonly;
+    b.onclick = function() { apState.colore = c; apRenderColori(); };
+    box.appendChild(b);
+  });
+}
+function apRenderSelezionati() {
+  const box = document.getElementById('ap-selezionati'); box.innerHTML = '';
+  Object.keys(apState.invitati).forEach(function(e) {
+    const ch = document.createElement('span'); ch.className = 'ap-chip';
+    ch.appendChild(document.createTextNode(apState.invitati[e]));
+    if (!apState.readonly) {
+      const x = document.createElement('b'); x.textContent = '×';
+      x.onclick = function() { delete apState.invitati[e]; apRenderSelezionati(); apRenderLista(); };
+      ch.appendChild(x);
+    }
+    box.appendChild(ch);
+  });
+}
+function apRenderLista() {
+  const box = document.getElementById('ap-lista'); box.innerHTML = '';
+  const q = document.getElementById('ap-cerca').value.trim().toLowerCase();
+  if (apState.readonly) { box.classList.add('hide'); return; } else box.classList.remove('hide');
+  const lista = (apState.docenti || []).filter(function(d) { return !q || d.nome.toLowerCase().indexOf(q) >= 0; });
+  if (!lista.length) { box.innerHTML = '<div class="small-muted p-2">Nessun docente trovato.</div>'; return; }
+  lista.forEach(function(d) {
+    const row = document.createElement('label'); row.className = 'ap-doc';
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!apState.invitati[d.email];
+    cb.onchange = function() { if (cb.checked) apState.invitati[d.email] = d.nome; else delete apState.invitati[d.email]; apRenderSelezionati(); };
+    row.appendChild(cb); row.appendChild(document.createTextNode(d.nome));
+    box.appendChild(row);
+  });
+}
+function apSalva() {
+  const titolo = document.getElementById('ap-titolo').value.trim();
+  const data = document.getElementById('ap-data').value;
+  const ora = document.getElementById('ap-ora').value;
+  const prom = document.getElementById('ap-prom').value;
+  const err = function(m) { showError('ap-err', m); };
+  hide('ap-err');
+  if (!titolo) return err('Inserisci il titolo.');
+  if (!data) return err('Scegli la data.');
+  if (prom === '1h' && !ora) return err('Per il promemoria «1 ora prima» indica anche l\'orario.');
+  const btn = document.getElementById('ap-btn-salva'); btn.disabled = true;
+  apiCall('salvaAttivitaPers', {
+    id: apState.id, titolo: titolo, data: data, ora: ora, note: document.getElementById('ap-note').value,
+    colore: apState.colore, invitati: Object.keys(apState.invitati),
+    segreteria: document.getElementById('ap-segr').checked, promemoria: prom
+  }).then(function(r) {
+    btn.disabled = false;
+    if (!r || !r.success) return err((r && r.message) || 'Salvataggio non riuscito.');
+    bootstrap.Modal.getInstance(document.getElementById('modalAttPers')).hide();
+    const d = new Date(data + 'T12:00:00');
+    if (d.getMonth() + 1 !== calState.meseCorrente || d.getFullYear() !== calState.annoCorrente) { calState.meseCorrente = d.getMonth() + 1; calState.annoCorrente = d.getFullYear(); caricaCalendarioAttivita(); }
+    else caricaAttivitaPers();
+    _miniToast(apState.id ? 'Attività aggiornata.' : 'Attività salvata.');
+  }).catch(function(e) { btn.disabled = false; err(e.message || 'Errore di connessione.'); });
+}
+function apElimina() {
+  if (!apState.id || !confirm('Eliminare questa attività? Gli invitati riceveranno un avviso di annullamento.')) return;
+  apiCall('eliminaAttivitaPers', { id: apState.id }).then(function(r) {
+    if (!r || !r.success) return showError('ap-err', (r && r.message) || 'Eliminazione non riuscita.');
+    bootstrap.Modal.getInstance(document.getElementById('modalAttPers')).hide();
+    caricaAttivitaPers(); _miniToast('Attività eliminata.');
+  }).catch(function(e) { showError('ap-err', e.message || 'Errore di connessione.'); });
 }
 
 // ═══════════════════════════════════════════════════════════════
