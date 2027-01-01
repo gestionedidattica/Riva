@@ -238,6 +238,20 @@
     .pw-eye { position:absolute; right:4px; top:50%; transform:translateY(-50%); border:0; background:transparent;
               padding:6px 9px; line-height:1; color:#6c757d; font-size:1.15rem; cursor:pointer; }
     .pw-eye:hover { color:#212529; }
+    @media (max-width:767px) {
+      #pane-calendario > .d-flex { flex-wrap:wrap !important; margin-bottom:6px !important; gap:4px; }
+      #pane-calendario > .d-flex h4 { font-size:1rem; flex:1 1 100%; }
+      #pane-calendario > .d-flex > .d-flex { width:100%; flex-wrap:wrap !important; gap:6px !important; justify-content:stretch !important; }
+      #cal-vista-sw { flex:1 1 100%; }
+      #cal-vista-sw .btn { flex:1; font-size:.8rem; padding:.25rem .2rem; }
+      #btn-nuova-att, #btn-toggle-vista { flex:1 1 0; font-size:.78rem; padding:.3rem .2rem; white-space:nowrap; }
+      .cal-legenda { font-size:.7rem; gap:2px 10px; margin-bottom:4px; }
+      #pane-calendario .cal-nav { flex-wrap:nowrap; gap:6px; margin-bottom:8px; }
+      #pane-calendario .cal-nav h5 { flex:1 1 auto; order:0; font-size:.9rem; min-width:0; }
+      #pane-calendario .cal-nav .ms-3 { margin-left:0 !important; }
+      #pane-calendario .cal-nav button { min-width:34px; padding:.2rem .35rem; }
+      .sett-cell { padding:4px 6px; } .sett-head { margin-bottom:2px; }
+    }
   </style>
 </head>
 <body>
