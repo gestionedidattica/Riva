@@ -77,6 +77,8 @@
     .ap-chip b { cursor:pointer; }
     .ap-doc { display:flex; align-items:center; gap:8px; padding:3px 8px; cursor:pointer; border-radius:4px; font-size:.9rem; }
     .ap-doc:hover { background:#f1f3f5; }
+    .tit-c { flex:1 1 0 !important; text-align:center; margin-top:0; min-width:0; }
+    #pane-calendario > .d-flex h4.tit-c { flex:1 1 0 !important; white-space:nowrap; }
     .ap-riga { display:flex; gap:6px; align-items:center; margin-bottom:6px; }
     .ap-riga input { flex:1 1 0; min-width:0; }
     .ap-riga button { flex:0 0 auto; }
@@ -365,7 +367,7 @@
     </a>
   </nav>
 
-  <div id="back-bar" class="mb-3 hide"><button class="btn btn-outline-secondary btn-sm" onclick="switchTab('home')">← Indietro</button></div>
+  <div id="back-bar" class="mb-3 hide"><button id="back-btn" class="btn btn-outline-secondary btn-sm text-nowrap" onclick="switchTab('home')">← Indietro</button></div>
   <div id="pane-home" class="hide">
     <div class="home-grid" id="home-grid"></div>
   </div>
@@ -1443,7 +1445,17 @@ function switchTab(t) {
   document.getElementById('pane-' + t).classList.remove('hide');
   const tab = document.getElementById('tab-' + t);
   if (tab) tab.classList.add('active');
-  if (t === 'home') { homeCostruisci(); hide('back-bar'); } else show('back-bar');
+  (function() {
+    const btn = document.getElementById('back-btn'), bar = document.getElementById('back-bar');
+    document.querySelectorAll('.tit-c').forEach(function(h) { h.classList.remove('tit-c'); h.style.marginRight = ''; });
+    bar.appendChild(btn);
+    if (t === 'home') { homeCostruisci(); hide('back-bar'); return; }
+    const h = document.querySelector('#pane-' + t + ' h4');
+    if (h && h.parentElement) {
+      h.parentElement.insertBefore(btn, h); hide('back-bar'); h.classList.add('tit-c');
+      requestAnimationFrame(function() { h.style.marginRight = btn.offsetWidth + 'px'; });
+    } else show('back-bar');
+  })();
   window.scrollTo(0, 0);
   if (t === 'calendario') calAvvia();
   if (t === 'evac') evacInit();
