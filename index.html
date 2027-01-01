@@ -174,6 +174,14 @@
     }
 
     /* ── NAVIGAZIONE PROFESSIONALE (tabs principali) ── */
+    .navbar-actions { gap:5px !important; }
+    .navbar-actions .btn { font-size:.72rem !important; padding:.2rem .5rem !important; line-height:1.2; font-weight:600; }
+    #tabs { display:none !important; }
+    .home-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:14px; }
+    @media (min-width:768px) { .home-grid { grid-template-columns:repeat(3,1fr); } }
+    .home-tile { background:#fff; border:1px solid #dee2e6; border-radius:16px; padding:22px 10px; text-align:center; font-weight:700; font-size:1.05rem; color:#212529; box-shadow:0 2px 6px rgba(0,0,0,.06); cursor:pointer; }
+    .home-tile:hover, .home-tile:active { background:#f0f7ff; border-color:#0d6efd; color:#0d6efd; }
+    .home-tile .ht-emoji { display:block; font-size:2.2rem; line-height:1.2; margin-bottom:6px; }
     .main-nav { background:#fff; border-radius:12px;
       box-shadow:0 2px 8px rgba(0,0,0,.04); padding:6px;
       display:flex; flex-wrap:wrap; gap:4px; margin-bottom:1.25rem;
@@ -244,8 +252,8 @@
       <span id="user-info" class="navbar-user small-muted"></span>
       <div class="navbar-actions">
         <button id="btn-vista" class="btn btn-outline-dark btn-sm hide" onclick="cambiaVista()"></button>
-        <button id="btn-emergenza" class="btn btn-danger btn-sm fw-bold hide" onclick="apriEmergenza()">🚨 Invia messaggio emergenza</button>
-        <button class="btn btn-outline-secondary btn-sm" onclick="apriCambioPwd()">🔑 Password</button>
+        <button id="btn-emergenza" class="btn btn-danger btn-sm fw-bold hide" onclick="apriEmergenza()">Messaggio Emergenza</button>
+        <button class="btn btn-outline-secondary btn-sm" onclick="apriCambioPwd()">Password</button>
         <button class="btn btn-outline-danger btn-sm" onclick="logout()">Esci</button>
       </div>
     </div>
@@ -338,6 +346,11 @@
       <span class="nav-emoji">📺</span> Tabellone
     </a>
   </nav>
+
+  <div id="back-bar" class="mb-3 hide"><button class="btn btn-outline-secondary btn-sm" onclick="switchTab('home')">← Indietro</button></div>
+  <div id="pane-home" class="hide">
+    <div class="home-grid" id="home-grid"></div>
+  </div>
 
   <!-- ── I MIEI CDC ── -->
   <div id="pane-cdc">
@@ -1230,7 +1243,7 @@ function _aggiornaBtnVista(res) {
   const b = document.getElementById('btn-vista');
   if (!b) return;
   if (res && res.puoCambiaVista === true) {
-    b.textContent = res.vistaSegreteria ? 'Passa alla visione personale' : 'Passa alla visione segreteria';
+    b.textContent = res.vistaSegreteria ? 'Visione personale' : 'Visione segreteria';
     b.dataset.vista = res.vistaSegreteria ? 'PERSONALE' : 'SEGRETERIA';
     b.classList.remove('hide');
   } else { b.classList.add('hide'); }
@@ -1338,7 +1351,7 @@ function applicaDashboard(res, giaMostrato) {
         document.getElementById('tab-biblioteca').classList.remove('hide');
 
         renderSegreteria(res.segreteria);
-        if (!giaMostrato) switchTab('segr');
+        if (!giaMostrato) switchTab('home');
         return;
       }
 
@@ -1353,7 +1366,7 @@ function applicaDashboard(res, giaMostrato) {
       show('tab-orario');
       show('tab-scrutini');
       document.getElementById('tab-evac').classList.remove('hide');
-      if (!giaMostrato) switchTab('cdc');
+      if (!giaMostrato) switchTab('home');
 }
 
 function caricaDashboard() {
@@ -1362,8 +1375,22 @@ function caricaDashboard() {
     .catch(function(err) { loaderDash(false); alert('Errore server: ' + err.message); });
 }
 
+function homeCostruisci() {
+  const g = document.getElementById('home-grid'); g.innerHTML = '';
+  document.querySelectorAll('#tabs .nav-link').forEach(function(a) {
+    if (a.classList.contains('hide')) return;
+    const em = a.querySelector('.nav-emoji');
+    const b = document.createElement('button'); b.className = 'home-tile';
+    const e = document.createElement('span'); e.className = 'ht-emoji'; e.textContent = em ? em.textContent : '';
+    b.appendChild(e);
+    b.appendChild(document.createTextNode(a.textContent.replace(em ? em.textContent : '', '').trim()));
+    const m = /switchTab\('([a-z]+)'\)/.exec(a.getAttribute('onclick') || '');
+    if (m) b.onclick = function() { switchTab(m[1]); };
+    g.appendChild(b);
+  });
+}
 function switchTab(t) {
-  ['cdc','coord','segr','calendario','orario','scrutini','biblioteca','evac','crediti','tabellone'].forEach(function(x) {
+  ['home','cdc','coord','segr','calendario','orario','scrutini','biblioteca','evac','crediti','tabellone'].forEach(function(x) {
     document.getElementById('pane-' + x).classList.add('hide');
     const tab = document.getElementById('tab-' + x);
     if (tab) tab.classList.remove('active');
@@ -1371,6 +1398,8 @@ function switchTab(t) {
   document.getElementById('pane-' + t).classList.remove('hide');
   const tab = document.getElementById('tab-' + t);
   if (tab) tab.classList.add('active');
+  if (t === 'home') { homeCostruisci(); hide('back-bar'); } else show('back-bar');
+  window.scrollTo(0, 0);
   if (t === 'calendario') calAvvia();
   if (t === 'evac') evacInit();
   if (t === 'orario') caricaOrario();
@@ -1655,6 +1684,7 @@ function tabApplica(res) {
   tabState.dati = res;
   const tab = document.getElementById('tab-tabellone');
   if (res.attivo || res.puoGestire) tab.classList.remove('hide'); else tab.classList.add('hide');
+  if (!document.getElementById('pane-home').classList.contains('hide')) homeCostruisci();
   // appena il tabellone viene acceso lo porto davanti (una sola volta per accensione)
   if (res.attivo && !tabState.visto) {
     tabState.visto = true;
@@ -1662,7 +1692,7 @@ function tabApplica(res) {
   }
   if (!res.attivo) {
     tabState.visto = false;
-    if (!document.getElementById('pane-tabellone').classList.contains('hide') && !res.puoGestire) switchTab(isSegreteria ? 'segr' : 'cdc');
+    if (!document.getElementById('pane-tabellone').classList.contains('hide') && !res.puoGestire) switchTab('home');
   }
   // suono: una classe appena passata a "concluso"
   if (res.classi) {
