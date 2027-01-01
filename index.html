@@ -51,6 +51,26 @@
     .cal-add:hover { background:#e9ecef; color:#0d6efd; }
     .cal-legenda { font-size:.8rem; color:#495057; display:flex; flex-wrap:wrap; gap:12px; margin-bottom:8px; }
     .cal-legenda i { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:4px; vertical-align:-1px; }
+    .anno-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; }
+    @media (max-width:991px) { .anno-grid { grid-template-columns:repeat(3,1fr); } }
+    @media (max-width:767px) { .anno-grid { grid-template-columns:repeat(2,1fr); gap:8px; } }
+    @media (max-width:400px) { .anno-grid { grid-template-columns:1fr; } }
+    .mm { background:#fff; border:1px solid #dee2e6; border-radius:10px; padding:8px; }
+    .mm-titolo { font-weight:700; text-align:center; cursor:pointer; margin-bottom:4px; color:#0d6efd; }
+    .mm-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:2px; }
+    .mm-h { text-align:center; font-size:.65rem; color:#6c757d; font-weight:600; }
+    .mm-d { text-align:center; font-size:.72rem; padding:3px 0 6px; border-radius:4px; position:relative; cursor:pointer; min-height:24px; }
+    .mm-d:hover { background:#e9ecef; }
+    .mm-d.def { background:#0d6efd; color:#fff; }
+    .mm-d.oggi { outline:2px solid #fd7e14; outline-offset:-2px; font-weight:700; }
+    .mm-dot { position:absolute; left:50%; bottom:1px; width:6px; height:6px; margin-left:-3px; border-radius:50%; box-shadow:0 0 0 1px #fff; }
+    .sett-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
+    @media (max-width:767px) { .sett-grid { grid-template-columns:1fr; } }
+    .sett-cell { min-height:230px; border:1px solid #dee2e6; border-radius:8px; padding:6px; background:#fff; }
+    @media (max-width:767px) { .sett-cell { min-height:0; } }
+    .sett-cell.today { border:2px solid #0d6efd; background:#f0f7ff; }
+    .sett-head { font-weight:700; font-size:.85rem; margin-bottom:4px; }
+    .sett-cell .cal-attivita-badge { white-space:normal; font-size:.78rem; }
     .ap-sw { width:30px; height:30px; border-radius:50%; border:3px solid #fff; box-shadow:0 0 0 1px #adb5bd; cursor:pointer; padding:0; }
     .ap-sw.sel { box-shadow:0 0 0 3px #212529; }
     .ap-chip { display:inline-flex; align-items:center; gap:4px; background:#e7f1ff; color:#0d4a8c; border-radius:14px; padding:2px 8px; margin:2px; font-size:.8rem; }
@@ -376,7 +396,12 @@
   <div id="pane-calendario" class="hide">
     <div class="d-flex justify-content-between align-items-center mb-3">
       <h4 class="mb-0">📅 Calendario Attività</h4>
-      <div class="d-flex gap-2">
+      <div class="d-flex gap-2 flex-wrap justify-content-end">
+        <div class="btn-group btn-group-sm" id="cal-vista-sw">
+          <button class="btn btn-outline-secondary" data-v="anno" onclick="calSetVista('anno')">Anno</button>
+          <button class="btn btn-outline-secondary" data-v="mese" onclick="calSetVista('mese')">Mese</button>
+          <button class="btn btn-outline-secondary" data-v="settimana" onclick="calSetVista('settimana')">Settimana</button>
+        </div>
         <button class="btn btn-sm btn-primary" id="btn-nuova-att" onclick="apriAttPers(null)">➕ Nuova attività</button>
         <button class="btn btn-sm btn-outline-primary" onclick="toggleVistaElenco()" id="btn-toggle-vista">📋 Elenco attività</button>
       </div>
@@ -386,7 +411,26 @@
       <span><i style="background:#2e7d32"></i>Le mie attività</span>
       <span>👥 Attività a cui sono invitato</span>
     </div>
-    <div id="vista-calendario">
+    <div id="vista-anno" class="hide">
+      <div class="cal-nav">
+        <button class="btn btn-outline-secondary btn-sm" onclick="calCambiaAnno(-1)">◀</button>
+        <h5 id="anno-titolo">—</h5>
+        <button class="btn btn-outline-secondary btn-sm" onclick="calCambiaAnno(1)">▶</button>
+        <button class="btn btn-outline-primary btn-sm ms-3" onclick="calOggiAnno()">Oggi</button>
+      </div>
+      <div class="anno-grid" id="anno-grid"></div>
+      <p class="small-muted mt-2 mb-0">Tocca un giorno per aprire la sua settimana, un mese per aprirlo per intero. Blu: attività di istituto; pallino colorato: attività personali.</p>
+    </div>
+    <div id="vista-settimana" class="hide">
+      <div class="cal-nav">
+        <button class="btn btn-outline-secondary btn-sm" onclick="calCambiaSettimana(-1)">◀</button>
+        <h5 id="sett-titolo">—</h5>
+        <button class="btn btn-outline-secondary btn-sm" onclick="calCambiaSettimana(1)">▶</button>
+        <button class="btn btn-outline-primary btn-sm ms-3" onclick="calOggiSettimana()">Oggi</button>
+      </div>
+      <div class="sett-grid" id="sett-grid"></div>
+    </div>
+    <div id="vista-calendario" class="hide">
       <div class="cal-nav">
         <button class="btn btn-outline-secondary btn-sm" onclick="cambiaMese(-1)">◀</button>
         <h5 id="cal-titolo-mese">—</h5>
@@ -1327,7 +1371,7 @@ function switchTab(t) {
   document.getElementById('pane-' + t).classList.remove('hide');
   const tab = document.getElementById('tab-' + t);
   if (tab) tab.classList.add('active');
-  if (t === 'calendario' && !calState.datiMese) caricaCalendarioAttivita();
+  if (t === 'calendario') calAvvia();
   if (t === 'evac') evacInit();
   if (t === 'orario') caricaOrario();
   if (t === 'scrutini') caricaScrutini();
@@ -1729,7 +1773,8 @@ function tabBeep() {
 let calState = {
   meseCorrente: new Date().getMonth() + 1,
   annoCorrente: new Date().getFullYear(),
-  datiMese: null, mesiDisponibili: [], vistaElenco: false
+  datiMese: null, mesiDisponibili: [], vistaElenco: false,
+  vista: 'anno', periodo: null, annoScol: null, settInizio: null
 };
 const oggiInit = new Date();
 if (oggiInit.getFullYear() < 2025 || (oggiInit.getFullYear() === 2025 && oggiInit.getMonth() < 8)) {
@@ -1741,6 +1786,127 @@ function caricaCalendarioAttivita() {
   apiSWR('getCalendarioAttivita', { mese: calState.meseCorrente, anno: calState.annoCorrente }, function(res) { loaderDash(false); calState.datiMese = res; calState.mesiDisponibili = res.mesiDisponibili || []; renderCalendario(); caricaAttivitaPers(); })
     .catch(function(err) { loaderDash(false); alert('Errore caricamento calendario: ' + err.message); });
 }
+
+// ── Viste del calendario: Anno (predefinita), Mese, Settimana ──
+var MESI_IT = ["","Gennaio","Febbraio","Marzo","Aprile","Maggio","Giugno","Luglio","Agosto","Settembre","Ottobre","Novembre","Dicembre"];
+var MESI_BREVI_IT = ["","gen","feb","mar","apr","mag","giu","lug","ago","set","ott","nov","dic"];
+
+function _lunedi(d) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); const w = x.getDay() === 0 ? 7 : x.getDay(); x.setDate(x.getDate() - (w - 1)); return x; }
+function _annoScolOggi() { const o = new Date(); return o.getMonth() >= 8 ? o.getFullYear() : o.getFullYear() - 1; }
+
+function calAvvia() {
+  if (!calState.annoScol) calState.annoScol = _annoScolOggi();
+  if (!calState.settInizio) calState.settInizio = _lunedi(new Date());
+  calMostraVista();
+  calRicarica();
+}
+function calSetVista(v) {
+  calState.vista = v;
+  if (v === 'mese' && !calState.datiMese) calState.datiMese = null;
+  calState.vistaElenco = false;
+  document.getElementById('btn-toggle-vista').textContent = '📋 Elenco attività';
+  calMostraVista();
+  calRicarica();
+}
+function calMostraVista() {
+  ['anno','mese','settimana'].forEach(function(v) {
+    const id = v === 'mese' ? 'vista-calendario' : 'vista-' + v;
+    if (!calState.vistaElenco && calState.vista === v) show(id); else hide(id);
+  });
+  if (calState.vistaElenco) show('vista-elenco'); else hide('vista-elenco');
+  document.querySelectorAll('#cal-vista-sw button').forEach(function(b) {
+    const on = b.getAttribute('data-v') === calState.vista && !calState.vistaElenco;
+    b.classList.toggle('active', on); b.classList.toggle('btn-secondary', on); b.classList.toggle('btn-outline-secondary', !on);
+  });
+}
+function calRicarica() {
+  if (calState.vista === 'mese') caricaCalendarioAttivita();
+  else if (calState.vista === 'anno') calCaricaAnno();
+  else calCaricaSettimana();
+}
+function _calPeriodo(da, a, cb) {
+  loaderDash(true);
+  apiCall('getCalendarioPeriodo', { da: da, a: a }).then(function(res) {
+    loaderDash(false);
+    if (!res || !res.success) return alert((res && res.message) || 'Errore caricamento calendario.');
+    calState.periodo = res;
+    if (res.palette) AP_PALETTE = res.palette;
+    cb();
+  }).catch(function(err) { loaderDash(false); alert('Errore caricamento calendario: ' + err.message); });
+}
+function _persDelGiorno(iso) { return ((calState.periodo && calState.periodo.personali) || []).filter(function(a) { return a.data === iso; }); }
+function _defDelGiorno(iso) { return (calState.periodo && calState.periodo.attivitaPerGiorno && calState.periodo.attivitaPerGiorno[iso]) || []; }
+
+// ---- Anno ----
+function calCaricaAnno() {
+  const y = calState.annoScol;
+  _calPeriodo(y + '-09-01', (y + 1) + '-08-31', calRenderAnno);
+}
+function calCambiaAnno(d) { calState.annoScol += d; calCaricaAnno(); }
+function calOggiAnno() { calState.annoScol = _annoScolOggi(); calCaricaAnno(); }
+function calRenderAnno() {
+  const y = calState.annoScol;
+  document.getElementById('anno-titolo').textContent = 'Anno scolastico ' + y + '/' + String(y + 1).slice(2);
+  const grid = document.getElementById('anno-grid'); grid.innerHTML = '';
+  const oggi = _formatDateISO(new Date());
+  for (let k = 0; k < 12; k++) {
+    const m = ((8 + k) % 12) + 1, a = m >= 9 ? y : y + 1;
+    const box = document.createElement('div'); box.className = 'mm';
+    const t = document.createElement('div'); t.className = 'mm-titolo'; t.textContent = MESI_IT[m] + ' ' + a;
+    t.onclick = function() { calState.meseCorrente = m; calState.annoCorrente = a; calSetVista('mese'); };
+    box.appendChild(t);
+    const g = document.createElement('div'); g.className = 'mm-grid';
+    ['L','M','M','G','V','S','D'].forEach(function(l) { const h = document.createElement('div'); h.className = 'mm-h'; h.textContent = l; g.appendChild(h); });
+    const primo = new Date(a, m - 1, 1); const off = (primo.getDay() === 0 ? 7 : primo.getDay()) - 1;
+    for (let i = 0; i < off; i++) g.appendChild(document.createElement('div'));
+    const n = new Date(a, m, 0).getDate();
+    for (let d = 1; d <= n; d++) {
+      const iso = a + '-' + ('0' + m).slice(-2) + '-' + ('0' + d).slice(-2);
+      const def = _defDelGiorno(iso), pers = _persDelGiorno(iso);
+      const c = document.createElement('div'); c.className = 'mm-d' + (def.length ? ' def' : '') + (iso === oggi ? ' oggi' : '');
+      c.textContent = d;
+      if (pers.length) { const dot = document.createElement('span'); dot.className = 'mm-dot'; dot.style.background = pers[0].colore; c.appendChild(dot); }
+      const tip = def.concat(pers.map(function(p) { return (p.ora ? p.ora + ' ' : '') + p.titolo; }));
+      if (tip.length) c.title = tip.join('\n');
+      c.onclick = function() { calState.settInizio = _lunedi(new Date(a, m - 1, d)); calSetVista('settimana'); };
+      g.appendChild(c);
+    }
+    box.appendChild(g); grid.appendChild(box);
+  }
+}
+
+// ---- Settimana ----
+function calCaricaSettimana() {
+  const i = calState.settInizio; const f = new Date(i.getFullYear(), i.getMonth(), i.getDate() + 6);
+  _calPeriodo(_formatDateISO(i), _formatDateISO(f), calRenderSettimana);
+}
+function calCambiaSettimana(d) { const i = calState.settInizio; calState.settInizio = new Date(i.getFullYear(), i.getMonth(), i.getDate() + 7 * d); calCaricaSettimana(); }
+function calOggiSettimana() { calState.settInizio = _lunedi(new Date()); calCaricaSettimana(); }
+function calRenderSettimana() {
+  const i = calState.settInizio; const f = new Date(i.getFullYear(), i.getMonth(), i.getDate() + 6);
+  document.getElementById('sett-titolo').textContent = i.getDate() + (i.getMonth() !== f.getMonth() ? ' ' + MESI_BREVI_IT[i.getMonth() + 1] : '') + ' – ' + f.getDate() + ' ' + MESI_IT[f.getMonth() + 1].toLowerCase() + ' ' + f.getFullYear();
+  const grid = document.getElementById('sett-grid'); grid.innerHTML = '';
+  const oggi = _formatDateISO(new Date());
+  for (let k = 0; k < 7; k++) {
+    const d = new Date(i.getFullYear(), i.getMonth(), i.getDate() + k); const iso = _formatDateISO(d);
+    const cell = document.createElement('div'); cell.className = 'sett-cell' + (iso === oggi ? ' today' : '');
+    const h = document.createElement('div'); h.className = 'sett-head';
+    h.innerHTML = (isSegreteria ? '' : '<span class="cal-add" title="Nuova attività in questo giorno">+</span>') + GIORNI_BREVI[k] + ' ' + d.getDate() + ' ' + MESI_BREVI_IT[d.getMonth() + 1];
+    const add = h.querySelector('.cal-add'); if (add) add.addEventListener('click', function() { apriAttPers(null, iso); });
+    cell.appendChild(h);
+    _defDelGiorno(iso).forEach(function(nome) {
+      const b = document.createElement('span'); b.className = 'cal-attivita-badge'; b.textContent = String(nome); b.title = String(nome);
+      b.addEventListener('click', function() { apriDettaglioAttivita(nome); }); cell.appendChild(b);
+    });
+    _persDelGiorno(iso).forEach(function(a) {
+      const b = document.createElement('span'); b.className = 'cal-attivita-badge'; b.style.background = a.colore;
+      const testo = (a.mia ? '' : '👥 ') + (a.ora ? a.ora + ' ' : '') + a.titolo; b.textContent = testo; b.title = testo;
+      b.addEventListener('click', function() { apriAttPers(a); }); cell.appendChild(b);
+    });
+    grid.appendChild(cell);
+  }
+}
+
 function caricaAttivitaPers() {
   return apiCall('getAttivitaPersonali', { mese: calState.meseCorrente, anno: calState.annoCorrente }).then(function(res) {
     if (res && res.success) {
@@ -1855,8 +2021,8 @@ function renderModaleAttivita(res) {
 function toggleVistaElenco() {
   calState.vistaElenco = !calState.vistaElenco;
   const btn = document.getElementById('btn-toggle-vista');
-  if (calState.vistaElenco) { hide('vista-calendario'); show('vista-elenco'); btn.textContent = '📅 Calendario'; caricaElencoAttivita(); }
-  else { show('vista-calendario'); hide('vista-elenco'); btn.textContent = '📋 Elenco attività'; }
+  if (calState.vistaElenco) { btn.textContent = '📅 Calendario'; calMostraVista(); caricaElencoAttivita(); }
+  else { btn.textContent = '📋 Elenco attività'; calMostraVista(); }
 }
 function caricaElencoAttivita() {
   loaderDash(true);
@@ -1966,8 +2132,8 @@ function apSalva() {
     if (!r || !r.success) return err((r && r.message) || 'Salvataggio non riuscito.');
     bootstrap.Modal.getInstance(document.getElementById('modalAttPers')).hide();
     const d = new Date(data + 'T12:00:00');
-    if (d.getMonth() + 1 !== calState.meseCorrente || d.getFullYear() !== calState.annoCorrente) { calState.meseCorrente = d.getMonth() + 1; calState.annoCorrente = d.getFullYear(); caricaCalendarioAttivita(); }
-    else caricaAttivitaPers();
+    if (calState.vista === 'mese' && (d.getMonth() + 1 !== calState.meseCorrente || d.getFullYear() !== calState.annoCorrente)) { calState.meseCorrente = d.getMonth() + 1; calState.annoCorrente = d.getFullYear(); caricaCalendarioAttivita(); }
+    else calRicarica();
     _miniToast(apState.id ? 'Attività aggiornata.' : 'Attività salvata.');
   }).catch(function(e) { btn.disabled = false; err(e.message || 'Errore di connessione.'); });
 }
@@ -1976,7 +2142,7 @@ function apElimina() {
   apiCall('eliminaAttivitaPers', { id: apState.id }).then(function(r) {
     if (!r || !r.success) return showError('ap-err', (r && r.message) || 'Eliminazione non riuscita.');
     bootstrap.Modal.getInstance(document.getElementById('modalAttPers')).hide();
-    caricaAttivitaPers(); _miniToast('Attività eliminata.');
+    calRicarica(); _miniToast('Attività eliminata.');
   }).catch(function(e) { showError('ap-err', e.message || 'Errore di connessione.'); });
 }
 
