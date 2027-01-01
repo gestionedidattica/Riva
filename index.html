@@ -77,6 +77,10 @@
     .ap-chip b { cursor:pointer; }
     .ap-doc { display:flex; align-items:center; gap:8px; padding:3px 8px; cursor:pointer; border-radius:4px; font-size:.9rem; }
     .ap-doc:hover { background:#f1f3f5; }
+    .ap-riga { display:flex; gap:6px; align-items:center; margin-bottom:6px; }
+    .ap-riga input { flex:1 1 0; min-width:0; }
+    .ap-riga button { flex:0 0 auto; }
+    .ap-tools { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px; }
     .cal-nav { display:flex; align-items:center; justify-content:center; gap:12px; margin-bottom:16px; }
     .cal-nav button { min-width:40px; }
     .cal-nav h5 { margin:0; min-width:160px; text-align:center; }
@@ -757,14 +761,40 @@
           <div class="col-7"><label class="form-label small mb-0">Data</label><input id="ap-data" type="date" class="form-control"></div>
           <div class="col-5"><label class="form-label small mb-0">Ora (facoltativa)</label><input id="ap-ora" type="time" class="form-control"></div>
         </div>
+        <div id="ap-rip-wrap" class="mb-2">
+          <label class="form-label small mb-0">Ripetizione</label>
+          <select id="ap-rip" class="form-select form-select-sm mb-2" onchange="apRipCambia()">
+            <option value="no">Nessuna (una sola volta)</option>
+            <option value="ciclo">Stesso giorno, ripetuto</option>
+            <option value="custom">Giorni e ore diversi</option>
+          </select>
+          <div id="ap-rip-ciclo" class="hide">
+            <div class="row g-2 align-items-center">
+              <div class="col-7"><select id="ap-rip-freq" class="form-select form-select-sm" onchange="apRipAnteprima()">
+                <option value="7">Ogni settimana</option><option value="14">Ogni 2 settimane</option><option value="m">Ogni mese (stesso giorno)</option></select></div>
+              <div class="col-5"><div class="input-group input-group-sm"><input id="ap-rip-n" type="number" min="2" max="52" value="4" class="form-control" oninput="apRipAnteprima()"><span class="input-group-text">volte</span></div></div>
+            </div>
+            <div id="ap-rip-anteprima" class="small-muted mt-1"></div>
+          </div>
+          <div id="ap-rip-custom" class="hide">
+            <div class="small-muted mb-1">Il primo appuntamento è quello indicato sopra. Aggiungi gli altri con «+».</div>
+            <div id="ap-rip-righe"></div>
+            <button type="button" class="btn btn-sm btn-outline-primary" onclick="apAddRiga()">+ Aggiungi appuntamento</button>
+          </div>
+        </div>
         <textarea id="ap-note" class="form-control mb-2" rows="2" maxlength="500" placeholder="Note (facoltative)"></textarea>
         <label class="form-label small mb-1">Colore</label>
         <div id="ap-colori" class="d-flex flex-wrap gap-2 mb-3"></div>
         <label class="form-label small mb-1">Invita altri docenti</label>
+        <div class="ap-tools" id="ap-tools">
+          <button type="button" class="btn btn-sm btn-outline-primary" onclick="apTutti()">Tutti i docenti</button>
+          <select id="ap-cdc" class="form-select form-select-sm" style="width:auto;max-width:55%" onchange="apAggiungiClasse(this.value); this.value='';"><option value="">Aggiungi un CdC…</option></select>
+          <button type="button" class="btn btn-sm btn-outline-secondary" onclick="apNessuno()">Nessuno</button>
+        </div>
         <div id="ap-selezionati" class="mb-1"></div>
         <input id="ap-cerca" class="form-control form-control-sm mb-1" placeholder="Cerca un docente della rubrica…" oninput="apRenderLista()">
         <div id="ap-lista" style="max-height:150px;overflow:auto;border:1px solid #dee2e6;border-radius:6px;" class="mb-3"></div>
-        <div class="form-check mb-2">
+        <div class="form-check mb-2" id="ap-segr-wrap">
           <input class="form-check-input" type="checkbox" id="ap-segr">
           <label class="form-check-label" for="ap-segr">Condividi con la segreteria</label>
         </div>
@@ -777,7 +807,8 @@
         <div id="ap-err" class="alert alert-danger py-2 small hide"></div>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-outline-danger me-auto hide" id="ap-btn-elimina" onclick="apElimina()">🗑 Elimina</button>
+        <button class="btn btn-outline-danger btn-sm me-auto hide" id="ap-btn-elimina" onclick="apElimina(false)">🗑 Elimina</button>
+        <button class="btn btn-outline-danger btn-sm hide" id="ap-btn-elimina-serie" onclick="apElimina(true)">🗑 Elimina serie</button>
         <button class="btn btn-secondary" data-bs-dismiss="modal">Chiudi</button>
         <button class="btn btn-primary" id="ap-btn-salva" onclick="apSalva()">Salva</button>
       </div>
@@ -1342,7 +1373,7 @@ function applicaDashboard(res, giaMostrato) {
       if (res.error) return alert('Errore: ' + res.error);
       stateDashboard = res;
       isSegreteria = !!res.isSegreteria;
-      document.getElementById('btn-nuova-att').classList.toggle('hide', isSegreteria);
+      document.getElementById('btn-nuova-att').classList.remove('hide');
       if (res.puoEmergenza === true) show('btn-emergenza'); else hide('btn-emergenza');
       _aggiornaBtnVista(res);
       tabAvvia();
@@ -1873,6 +1904,7 @@ function _calPeriodo(da, a, cb) {
   apiCall('getCalendarioPeriodo', { da: da, a: a }).then(function(res) {
     loaderDash(false);
     if (!res || !res.success) return alert((res && res.message) || 'Errore caricamento calendario.');
+    _apRiespandi(res, res.personali);
     calState.periodo = res;
     if (res.palette) AP_PALETTE = res.palette;
     cb();
@@ -1935,7 +1967,7 @@ function calRenderSettimana() {
     const d = new Date(i.getFullYear(), i.getMonth(), i.getDate() + k); const iso = _formatDateISO(d);
     const cell = document.createElement('div'); cell.className = 'sett-cell' + (iso === oggi ? ' today' : '');
     const h = document.createElement('div'); h.className = 'sett-head';
-    h.innerHTML = (isSegreteria ? '' : '<span class="cal-add" title="Nuova attività in questo giorno">+</span>') + GIORNI_BREVI[k] + ' ' + d.getDate() + ' ' + MESI_BREVI_IT[d.getMonth() + 1];
+    h.innerHTML = '<span class="cal-add" title="Nuova attività in questo giorno">+</span>' + GIORNI_BREVI[k] + ' ' + d.getDate() + ' ' + MESI_BREVI_IT[d.getMonth() + 1];
     const add = h.querySelector('.cal-add'); if (add) add.addEventListener('click', function() { apriAttPers(null, iso); });
     cell.appendChild(h);
     _defDelGiorno(iso).forEach(function(nome) {
@@ -1944,7 +1976,7 @@ function calRenderSettimana() {
     });
     _persDelGiorno(iso).forEach(function(a) {
       const b = document.createElement('span'); b.className = 'cal-attivita-badge'; b.style.background = a.colore;
-      const testo = (a.mia ? '' : '👥 ') + (a.ora ? a.ora + ' ' : '') + a.titolo; b.textContent = testo; b.title = testo;
+      const testo = (a.mia ? '' : '👥 ') + (a.nSerie > 1 ? '🔁 ' : '') + (a.ora ? a.ora + ' ' : '') + a.titolo; b.textContent = testo; b.title = testo;
       b.addEventListener('click', function() { apriAttPers(a); }); cell.appendChild(b);
     });
     grid.appendChild(cell);
@@ -1954,6 +1986,7 @@ function calRenderSettimana() {
 function caricaAttivitaPers() {
   return apiCall('getAttivitaPersonali', { mese: calState.meseCorrente, anno: calState.annoCorrente }).then(function(res) {
     if (res && res.success) {
+      _apRiespandi(res, res.attivita);
       calState.pers = res.attivita || [];
       if (res.palette) AP_PALETTE = res.palette;
       renderCalendario();
@@ -2002,7 +2035,7 @@ function renderCalendario() {
     const cell = document.createElement('div');
     cell.className = 'cal-cell';
     if (dataISO === oggiISO) cell.classList.add('today');
-    let html = '<div class="cal-day-num">' + (isSegreteria ? '' : '<span class="cal-add" title="Nuova attività in questo giorno">+</span>') + g + '</div>';
+    let html = '<div class="cal-day-num"><span class="cal-add" title="Nuova attività in questo giorno">+</span>' + g + '</div>';
     cell.innerHTML = html;
     const addBtn = cell.querySelector('.cal-add');
     if (addBtn) addBtn.addEventListener('click', function(ev) { ev.stopPropagation(); apriAttPers(null, dataISO); });
@@ -2019,7 +2052,7 @@ function renderCalendario() {
       const bd = document.createElement('span');
       bd.className = 'cal-attivita-badge';
       bd.style.background = a.colore;
-      const testo = (a.mia ? '' : '👥 ') + (a.ora ? a.ora + ' ' : '') + a.titolo;
+      const testo = (a.mia ? '' : '👥 ') + (a.nSerie > 1 ? '🔁 ' : '') + (a.ora ? a.ora + ' ' : '') + a.titolo;
       bd.title = testo; bd.textContent = testo;
       bd.addEventListener('click', function(ev) { ev.stopPropagation(); apriAttPers(a); });
       cell.appendChild(bd);
@@ -2092,14 +2125,37 @@ function renderElencoAttivita(lista) {
 var AP_PALETTE = ["#2e7d32","#e65100","#6a1b9a","#c2185b","#00838f","#5d4037","#455a64","#b71c1c"];
 var apState = { id: null, invitati: {}, colore: null, docenti: null, readonly: false };
 
+function _apRiespandi(res, lista) {
+  const nomi = (res && res.nomi) || {};
+  (lista || []).forEach(function(a) {
+    a.invitati = (a.inv || []).map(function(e) { return { email: e, nome: nomi[e] || e }; });
+  });
+}
 function apCaricaDocenti(cb) {
   if (apState.docenti) return cb();
-  apiCall('getDocentiRubrica', {}).then(function(r) { apState.docenti = (r && r.docenti) || []; cb(); })
-    .catch(function() { apState.docenti = []; cb(); });
+  apiCall('getDocentiRubrica', {}).then(function(r) {
+    apState.docenti = (r && r.docenti) || []; apState.classi = (r && r.classi) || [];
+    apRenderClassi(); cb();
+  }).catch(function() { apState.docenti = []; cb(); });
+}
+function apRenderClassi() {
+  const sel = document.getElementById('ap-cdc');
+  sel.innerHTML = '<option value="">Aggiungi un CdC…</option>';
+  (apState.classi || []).forEach(function(c) { const o = document.createElement('option'); o.value = c; o.textContent = c; sel.appendChild(o); });
+}
+function apTutti() {
+  (apState.docenti || []).forEach(function(d) { apState.invitati[d.email] = d.nome; });
+  apRenderSelezionati(); apRenderLista();
+}
+function apNessuno() { apState.invitati = {}; apRenderSelezionati(); apRenderLista(); }
+function apAggiungiClasse(c) {
+  if (!c) return;
+  (apState.docenti || []).forEach(function(d) { if ((d.classi || []).indexOf(c) >= 0) apState.invitati[d.email] = d.nome; });
+  apRenderSelezionati(); apRenderLista();
 }
 function apriAttPers(att, dataISO) {
   const ro = !!(att && !att.mia);
-  apState = { id: att ? att.id : null, invitati: {}, colore: att ? att.colore : AP_PALETTE[0], docenti: apState.docenti, readonly: ro };
+  apState = { id: att ? att.id : null, invitati: {}, colore: att ? att.colore : AP_PALETTE[0], docenti: apState.docenti, classi: apState.classi, readonly: ro };
   if (att) att.invitati.forEach(function(i) { apState.invitati[i.email] = i.nome; });
   document.getElementById('ap-titolo-modale').textContent = att ? (ro ? 'Attività' : 'Modifica attività') : 'Nuova attività';
   document.getElementById('ap-titolo').value = att ? att.titolo : '';
@@ -2107,17 +2163,28 @@ function apriAttPers(att, dataISO) {
   document.getElementById('ap-ora').value = att ? (att.ora || '') : '';
   document.getElementById('ap-note').value = att ? (att.note || '') : '';
   document.getElementById('ap-segr').checked = att ? !!att.segreteria : false;
+  document.getElementById('ap-segr-wrap').classList.toggle('hide', !!isSegreteria);
   document.getElementById('ap-prom').value = att ? (att.promemoria || '') : '';
   document.getElementById('ap-cerca').value = '';
+  document.getElementById('ap-rip').value = 'no';
+  document.getElementById('ap-rip-righe').innerHTML = '';
+  document.getElementById('ap-rip-n').value = 4;
+  document.getElementById('ap-rip-freq').value = '7';
+  apRipCambia();
+  document.getElementById('ap-rip-wrap').classList.toggle('hide', !!att);
   const info = document.getElementById('ap-info');
-  if (ro) { info.textContent = 'Organizzata da ' + att.creatoreNome + (att.segreteria ? ' · condivisa con la segreteria' : ''); info.classList.remove('hide'); }
-  else info.classList.add('hide');
+  let testoInfo = '';
+  if (ro) testoInfo = 'Organizzata da ' + att.creatoreNome + (att.segreteria ? ' · condivisa con la segreteria' : '');
+  else if (att && att.nSerie > 1) testoInfo = '🔁 Fa parte di una serie di ' + att.nSerie + ' appuntamenti: le modifiche riguardano solo questo.';
+  if (testoInfo) { info.textContent = testoInfo; info.classList.remove('hide'); } else info.classList.add('hide');
   hide('ap-err');
-  ['ap-titolo','ap-data','ap-ora','ap-note','ap-segr','ap-prom','ap-cerca'].forEach(function(id) { document.getElementById(id).disabled = ro; });
+  ['ap-titolo','ap-data','ap-ora','ap-note','ap-segr','ap-prom','ap-cerca','ap-rip'].forEach(function(id) { document.getElementById(id).disabled = ro; });
+  document.getElementById('ap-tools').classList.toggle('hide', ro);
   document.getElementById('ap-btn-salva').classList.toggle('hide', ro);
   document.getElementById('ap-btn-elimina').classList.toggle('hide', !(att && att.mia));
+  document.getElementById('ap-btn-elimina-serie').classList.toggle('hide', !(att && att.mia && att.nSerie > 1));
   apRenderColori(); apRenderSelezionati();
-  apCaricaDocenti(apRenderLista);
+  apCaricaDocenti(function() { apRenderClassi(); apRenderLista(); });
   new bootstrap.Modal(document.getElementById('modalAttPers')).show();
 }
 function apRenderColori() {
@@ -2131,7 +2198,13 @@ function apRenderColori() {
 }
 function apRenderSelezionati() {
   const box = document.getElementById('ap-selezionati'); box.innerHTML = '';
-  Object.keys(apState.invitati).forEach(function(e) {
+  const chiavi = Object.keys(apState.invitati);
+  if (chiavi.length > 12) {
+    const t = document.createElement('div'); t.className = 'small-muted';
+    t.textContent = chiavi.length + ' docenti invitati (togli la spunta dall\'elenco per escluderne qualcuno)';
+    box.appendChild(t); return;
+  }
+  chiavi.forEach(function(e) {
     const ch = document.createElement('span'); ch.className = 'ap-chip';
     ch.appendChild(document.createTextNode(apState.invitati[e]));
     if (!apState.readonly) {
@@ -2156,6 +2229,60 @@ function apRenderLista() {
     box.appendChild(row);
   });
 }
+
+// ---- Ripetizione ----
+function apRipCambia() {
+  const v = document.getElementById('ap-rip').value;
+  document.getElementById('ap-rip-ciclo').classList.toggle('hide', v !== 'ciclo');
+  document.getElementById('ap-rip-custom').classList.toggle('hide', v !== 'custom');
+  if (v === 'custom' && !document.getElementById('ap-rip-righe').children.length) apAddRiga();
+  apRipAnteprima();
+}
+function apAddRiga() {
+  const box = document.getElementById('ap-rip-righe');
+  const r = document.createElement('div'); r.className = 'ap-riga';
+  r.innerHTML = '<input type="date" class="form-control form-control-sm ap-r-data"><input type="time" class="form-control form-control-sm ap-r-ora"><button type="button" class="btn btn-sm btn-outline-danger" title="Togli">×</button>';
+  r.querySelector('button').onclick = function() { r.remove(); };
+  box.appendChild(r);
+}
+function _apAggiungi(iso, freq, k) {
+  const d = new Date(iso + 'T12:00:00');
+  if (freq === 'm') {
+    const g = d.getDate();
+    const t = new Date(d.getFullYear(), d.getMonth() + k, 1, 12);
+    const max = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
+    t.setDate(Math.min(g, max));
+    return _formatDateISO(t);
+  }
+  d.setDate(d.getDate() + parseInt(freq, 10) * k);
+  return _formatDateISO(d);
+}
+function apOccorrenze() {
+  const data = document.getElementById('ap-data').value, ora = document.getElementById('ap-ora').value;
+  const modo = document.getElementById('ap-rip').value;
+  const out = [{ data: data, ora: ora }];
+  if (!data) return out;
+  if (modo === 'ciclo') {
+    const n = Math.max(2, Math.min(52, parseInt(document.getElementById('ap-rip-n').value, 10) || 2));
+    const f = document.getElementById('ap-rip-freq').value;
+    for (let k = 1; k < n; k++) out.push({ data: _apAggiungi(data, f, k), ora: ora });
+  } else if (modo === 'custom') {
+    document.querySelectorAll('#ap-rip-righe .ap-riga').forEach(function(r) {
+      const d = r.querySelector('.ap-r-data').value, o = r.querySelector('.ap-r-ora').value;
+      if (d) out.push({ data: d, ora: o });
+      else if (o) out.push({ data: '', ora: o });
+    });
+  }
+  return out;
+}
+function apRipAnteprima() {
+  const box = document.getElementById('ap-rip-anteprima');
+  if (document.getElementById('ap-rip').value !== 'ciclo') { box.textContent = ''; return; }
+  const o = apOccorrenze();
+  const f = function(x) { const p = x.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; };
+  box.textContent = o[0].data ? (o.length + ' appuntamenti: dal ' + f(o[0].data) + ' al ' + f(o[o.length - 1].data)) : '';
+}
+
 function apSalva() {
   const titolo = document.getElementById('ap-titolo').value.trim();
   const data = document.getElementById('ap-data').value;
@@ -2165,10 +2292,20 @@ function apSalva() {
   hide('ap-err');
   if (!titolo) return err('Inserisci il titolo.');
   if (!data) return err('Scegli la data.');
-  if (prom === '1h' && !ora) return err('Per il promemoria «1 ora prima» indica anche l\'orario.');
+  const occ = apState.id ? [{ data: data, ora: ora }] : apOccorrenze();
+  for (let i = 0; i < occ.length; i++) {
+    if (!occ[i].data) return err('Completa la data di tutti gli appuntamenti aggiunti.');
+    if (prom === '1h' && !occ[i].ora) return err('Per il promemoria «1 ora prima» indica l\'orario di ogni appuntamento.');
+  }
+  if (occ.length > 1) {
+    const e = Object.keys(apState.invitati).length;
+    if (!confirm('Verranno creati ' + occ.length + ' appuntamenti' + (e ? ' e avvisati ' + e + ' docenti (notifica ed email).' : '.') + ' Procedere?')) return;
+  } else if (!apState.id && Object.keys(apState.invitati).length > 10) {
+    if (!confirm('Verranno avvisati ' + Object.keys(apState.invitati).length + ' docenti (notifica ed email). Procedere?')) return;
+  }
   const btn = document.getElementById('ap-btn-salva'); btn.disabled = true;
   apiCall('salvaAttivitaPers', {
-    id: apState.id, titolo: titolo, data: data, ora: ora, note: document.getElementById('ap-note').value,
+    id: apState.id, titolo: titolo, data: data, ora: ora, occorrenze: apState.id ? null : occ, note: document.getElementById('ap-note').value,
     colore: apState.colore, invitati: Object.keys(apState.invitati),
     segreteria: document.getElementById('ap-segr').checked, promemoria: prom
   }).then(function(r) {
@@ -2178,15 +2315,17 @@ function apSalva() {
     const d = new Date(data + 'T12:00:00');
     if (calState.vista === 'mese' && (d.getMonth() + 1 !== calState.meseCorrente || d.getFullYear() !== calState.annoCorrente)) { calState.meseCorrente = d.getMonth() + 1; calState.annoCorrente = d.getFullYear(); caricaCalendarioAttivita(); }
     else calRicarica();
-    _miniToast(apState.id ? 'Attività aggiornata.' : 'Attività salvata.');
+    _miniToast(apState.id ? 'Attività aggiornata.' : (occ.length > 1 ? occ.length + ' appuntamenti salvati.' : 'Attività salvata.'));
   }).catch(function(e) { btn.disabled = false; err(e.message || 'Errore di connessione.'); });
 }
-function apElimina() {
-  if (!apState.id || !confirm('Eliminare questa attività? Gli invitati riceveranno un avviso di annullamento.')) return;
-  apiCall('eliminaAttivitaPers', { id: apState.id }).then(function(r) {
+function apElimina(serie) {
+  if (!apState.id) return;
+  const msg = serie ? 'Eliminare TUTTA la serie di appuntamenti? Gli invitati riceveranno un avviso di annullamento.' : 'Eliminare questa attività? Gli invitati riceveranno un avviso di annullamento.';
+  if (!confirm(msg)) return;
+  apiCall('eliminaAttivitaPers', { id: apState.id, serie: serie === true }).then(function(r) {
     if (!r || !r.success) return showError('ap-err', (r && r.message) || 'Eliminazione non riuscita.');
     bootstrap.Modal.getInstance(document.getElementById('modalAttPers')).hide();
-    calRicarica(); _miniToast('Attività eliminata.');
+    calRicarica(); _miniToast(serie ? 'Serie eliminata.' : 'Attività eliminata.');
   }).catch(function(e) { showError('ap-err', e.message || 'Errore di connessione.'); });
 }
 
